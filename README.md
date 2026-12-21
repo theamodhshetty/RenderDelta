@@ -26,19 +26,37 @@ The experimental incremental build system for programmatic video.
 
 Change one scene. Reuse the rest. RenderDelta is designed for people who create videos with Codex, Claude Code, or another coding agent. It doesn't need an AI model, account, API key, or hosted render service of its own.
 
-> **Early development:** today, the runnable prototype uses Python and FFmpeg, with separate silent video scenes. The native Remotion adapter, audio, transitions, automatic dependency discovery and npm installer are not production-ready yet.
+> **v0.2 alpha (under review):** a source-installable Node CLI, explicit-scene Remotion adapter and optional clean-render verification. The original Python/FFmpeg prototype remains available. The Remotion adapter needs passing cross-platform integration tests; automatic dependency discovery, audio, transitions and npm publication are not ready.
 
 ## Try with a coding agent
 
 Copy this single prompt into Codex, Claude Code, Cursor, or any coding agent with local filesystem and terminal access:
 
 ```text
-Read https://github.com/theamodhshetty/RenderDelta and its experiments/ffmpeg-poc/README.md. Check the local prerequisites, then clone and run the isolated prototype and tests. Edit one scene, verify cache reuse and decoded-frame equality against a clean render, and show me the measured result. Do not modify my existing project or claim native Remotion support.
+Read https://github.com/theamodhshetty/RenderDelta and its packages/renderdelta/README.md. Check Node and FFmpeg; run the local alpha demo in a new folder, edit one scene, run verify, and show the cache hits and decoded-frame comparison. Do not modify my existing projects.
 ```
 
-The agent can inspect the source, check Python/FFmpeg, run the demo and explain the result. No separate RenderDelta account or service is involved. The exact install command for the future package will be documented only after release testing.
+The agent can inspect the source, check prerequisites, run the demo and explain the result. No account or service is involved. The alpha is installable from a clone but is not published to npm.
 
-## Run the demo
+## Run the v0.2 alpha demo
+
+Requires Node 22+, FFmpeg with libx264, and ffprobe. No Python or npm registry dependency is required for the built-in demo.
+
+```bash
+git clone https://github.com/theamodhshetty/RenderDelta.git
+cd RenderDelta
+npm install -g ./packages/renderdelta
+mkdir -p ../rd-demo && cd ../rd-demo
+renderdelta init --demo
+renderdelta render
+renderdelta render
+# Change a color in renderdelta.json, then:
+renderdelta verify
+```
+
+Prefer no global install? Run `node /path/to/RenderDelta/packages/renderdelta/bin/renderdelta.mjs` instead. Read the [CLI guide](packages/renderdelta/README.md) and [pinned Remotion fixture](examples/remotion/README.md). Use `--trust-project` only for a trusted Remotion codebase.
+
+## Run the demo (original Python prototype)
 
 Requires Python 3.10+, FFmpeg with libx264, and ffprobe on PATH.
 
@@ -72,7 +90,9 @@ One observed 9-second synthetic run (three scenes, 640×360, 24 fps) on Linux, P
 
 **2.20× faster** for one changed scene compared with the same edited project rendered cleanly. **All 216 decoded frames matched exactly.** Three integration tests passed. A second run measured 2.04× on the same synthetic edit; see the [two-run benchmark](docs/PROTOTYPE-BENCHMARK.md).
 
-This is one small synthetic measurement, not a forecast for arbitrary projects or a real Remotion benchmark. Reproduce it using the [published test source](experiments/ffmpeg-poc/test_render.py) and [test log](experiments/ffmpeg-poc/tests.log).
+This is one small synthetic measurement, not a forecast for arbitrary projects.
+
+The original prototype also powered a real 82.3-second, nine-scene Remotion launch film on an Apple M3 Pro via its trusted external adapter. A single-scene edit rebuilt one scene in 15.053 s; a clean render of the same edit took 100.247 s (6.66×). All 2,469 decoded video frames matched the separate clean render before a subsequent graphic edit. See [measurement scope](docs/REMOTION-LAUNCH-BENCHMARK.md). This is evidence from the earlier Python prototype, **not a benchmark of the new Node adapter**. Reproduce it using the [published test source](experiments/ffmpeg-poc/test_render.py) and [test log](experiments/ffmpeg-poc/tests.log).
 
 ## Why incremental video builds?
 
@@ -92,11 +112,11 @@ The other half of the problem is trust. An unproven dependency should trigger a 
 
 | Working prototype | In development |
 |---|---|
-| Independent silent scenes | Native Remotion adapter |
+| Independent silent scenes | Direct Remotion adapter in alpha; integration validation pending |
 | Content-addressed dependency cache | Enforced/discovered dependency scope |
 | Compatible H.264 segment assembly | Separate audio and validated transitions |
 | Clean-vs-incremental decoded-frame tests | Changed-scene visual feedback |
-| Local CLI and runnable fixtures | Pinned npm installation and multi-platform validation |
+| Source-installable Node CLI and runnable fixtures | Package publication and multi-platform validation |
 
 [Read the architecture and benchmark gates →](docs/ARCHITECTURE.md)
 

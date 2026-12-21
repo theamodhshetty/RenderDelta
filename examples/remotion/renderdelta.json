@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "video": {"width": 320, "height": 240, "fps": 12},
+  "remotion": {
+    "entry": "src/index.tsx",
+    "roots": ["src"],
+    "globalDeps": [],
+    "scope": "global"
+  },
+  "scenes": [
+    {"id":"intro","kind":"remotion","composition":"Intro","frames":24,"props":{"color":"#244870","accent":"#D8C28A","label":"Intro","duration":24},"deps":[]},
+    {"id":"diagram","kind":"remotion","composition":"Diagram","frames":24,"props":{"color":"#263F40","accent":"#FFB554","label":"Diagram","duration":24},"deps":[]},
+    {"id":"outro","kind":"remotion","composition":"Outro","frames":24,"props":{"color":"#703F29","accent":"#C8E5CA","label":"Outro","duration":24},"deps":[]}
+  ]
+}

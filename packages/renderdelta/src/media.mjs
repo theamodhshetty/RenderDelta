@@ -1,0 +1,48 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import {spawnSync} from 'node:child_process';
+import {requireThat} from './plan.mjs';
+export function command(exe,args,opts={}) {
+  const result=spawnSync(exe,args,{encoding:'utf8',maxBuffer:64*1024*1024,...opts});
+  if(result.status!==0) throw Error(exe+' failed: '+(result.error?.message??result.stderr??'unknown error').slice(-5000));
+  return result.stdout;
+}
+export function findExe(name) {
+  const p=process.env.PATH?.split(path.delimiter).map(d=>path.join(d,name)).find(p=>{try{fs.accessSync(p,fs.constants.X_OK);return fs.statSync(p).isFile();}catch{return false;}});
+  requireThat(p,'missing executable: '+name);
+  return fs.realpathSync(p);
+}
+export function streams(probe,file,decode=false) {
+  return JSON.parse(command(probe,['-v','error',...(decode?['-count_frames']:[]),'-show_streams','-show_data','-of','json',file])).streams;
+}
+export function signature(probe,file,v,frames,decode=false) {
+  const a=streams(probe,file,decode);requireThat(a.length===1,'silent one-video-stream contract: '+file);
+  const s=a[0];
+  for(const [k,x] of Object.entries({codec_type:'video',codec_name:'h264',width:v.width,height:v.height,pix_fmt:'yuv420p',has_b_frames:0,avg_frame_rate:v.fps+'/1',time_base:'1/'+(v.fps*1000)}))requireThat(s[k]===x,'stream mismatch '+k+': '+file);
+  requireThat(Number(s[decode?'nb_read_frames':'nb_frames'])===frames && Number(s.duration_ts)===frames*1000,'frame count or duration mismatch: '+file);
+  return JSON.stringify(Object.fromEntries(['codec_name','width','height','pix_fmt','profile','level','time_base','sample_aspect_ratio','extradata','color_space','color_range','color_primaries','color_transfer'].map(k=>[k,s[k]??null])));
+}
+export function normalize(ffmpeg,probe,source,out,v,scene) {
+  const args=source?['-i',source]:['-f','lavfi','-i','color=c=0x'+scene.color+':s='+v.width+'x'+v.height+':r='+v.fps];
+  if(source) {
+    const s=streams(probe,source,true);
+    requireThat(s.length===1&&s[0].codec_type==='video'&&s[0].width===v.width&&s[0].height===v.height&&s[0].avg_frame_rate===v.fps+'/1'&&Number(s[0].nb_read_frames)===scene.frames,'Remotion output must match manifest exactly (silent, dimensions, fps, frames)');
+  }
+  command(ffmpeg,['-hide_banner','-v','error','-nostdin','-y',...args,'-map','0:v:0','-an','-sn','-dn','-map_metadata','-1','-vf','setsar=1,format=yuv420p','-frames:v',String(scene.frames),'-c:v','libx264','-preset','fast','-crf','18','-threads','2','-bf','0','-g',String(v.fps*2),'-sc_threshold','0','-video_track_timescale',String(v.fps*1000),'-movflags','+faststart',out]);
+  signature(probe,out,v,scene.frames,true);
+}
+export function assemble(ffmpeg,probe,files,list,out,v,frames) {
+  // The list only uses hex cache file names, relative to its directory.
+  fs.writeFileSync(list,files.map(file=>'file '+path.basename(file)).join('\n')+'\n');
+  command(ffmpeg,['-hide_banner','-v','error','-nostdin','-y','-f','concat','-safe','1','-i',list,'-map','0:v:0','-c','copy','-map_metadata','-1','-video_track_timescale',String(v.fps*1000),'-movflags','+faststart',out]);
+  signature(probe,out,v,frames,true);
+}
+export function frames(ffmpeg,file){
+  const lines=command(ffmpeg,['-v','error','-i',file,'-map','0:v:0','-f','framemd5','-']).split('\n').filter(x=>x&&!x.startsWith('#'));
+  return lines.map(l=>l.split(',').slice(1).map(x=>x.trim()).join(','));
+}
+export function compare(ffmpeg,a,b){
+  const x=frames(ffmpeg,a),y=frames(ffmpeg,b);
+  const count=x.filter((h,i)=>h===y[i]).length;
+  return {frames:x.length,cleanFrames:y.length,matched:count,identical:x.length===y.length&&count===x.length};
+}
