@@ -1,0 +1,63 @@
+{
+  "scenes": [
+    {
+      "id": "hook",
+      "key": "064e4ef0daad906da7be6e72125bf0e6a68737ed5f04910f5860a71607dbe3f6",
+      "cache": "rendered",
+      "seconds": 10.728
+    },
+    {
+      "id": "problem",
+      "key": "39ea69ba960a37cc7d72fbad5c264ee4afe818f46093959658ccfe11c45c08fd",
+      "cache": "rendered",
+      "seconds": 13.004
+    },
+    {
+      "id": "reveal",
+      "key": "d6ddc5d18970f06f0e1ccb3df8465ea64def055af943f4d511ca3037acb6dc51",
+      "cache": "rendered",
+      "seconds": 6.207
+    },
+    {
+      "id": "how",
+      "key": "3d31abff776141a669c6d921737de22671769e51a2c8e1766ba73a2561e09f1d",
+      "cache": "rendered",
+      "seconds": 13.383
+    },
+    {
+      "id": "proof",
+      "key": "db5520970aad6b086f10686262d8807145e602f29f15284ecf04e9e370c2272c",
+      "cache": "rendered",
+      "seconds": 12.97
+    },
+    {
+      "id": "dogfood",
+      "key": "496c7c4c2545f1dcb3a43f1856c75e5b0750866979d903eb8ad08a69c556fbbf",
+      "cache": "rendered",
+      "seconds": 11.805
+    },
+    {
+      "id": "agent",
+      "key": "21f8c5e53d497d9ddab0ec68d265027ca35d29bcded81302f2a7302b43e4c19e",
+      "cache": "rendered",
+      "seconds": 12.377
+    },
+    {
+      "id": "trust",
+      "key": "a41abc2ceac91625f056cc6be7695ed8d9aa60bd031c35cbc04b748d00babe7d",
+      "cache": "rendered",
+      "seconds": 7.619
+    },
+    {
+      "id": "cta",
+      "key": "82d4c645f763a7bd1ee9fe158ce304c36ae9ec96b330a479399fd3237970f0c4",
+      "cache": "rendered",
+      "seconds": 9.457
+    }
+  ],
+  "frames": 2469,
+  "rendered": 9,
+  "hits": 0,
+  "assemble_seconds": 2.612,
+  "total_seconds": 100.247
+}

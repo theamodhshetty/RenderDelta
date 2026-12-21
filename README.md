@@ -7,8 +7,9 @@
 </p>
 
 <p align="center">
-  <a href="#try-with-a-coding-agent"><strong>Try with your coding agent</strong></a> ·
-  <a href="#run-the-demo">Run the demo</a> ·
+  <a href="#watch-the-demo"><strong>Watch the demo</strong></a> ·
+  <a href="#try-with-a-coding-agent">Try with your coding agent</a> ·
+  <a href="#run-the-v02-alpha-demo">Run the demo</a> ·
   <a href="docs/ARCHITECTURE.md">Architecture</a> ·
   <a href="CONTRIBUTING.md">Contribute</a>
 </p>
@@ -22,18 +23,26 @@
 
 # RenderDelta
 
-The experimental incremental build system for programmatic video.
+**Change one scene. Reuse the rest.** Local-first incremental rendering for programmatic video, built for coding agents and the people who use them.
 
-Change one scene. Reuse the rest. RenderDelta is designed for people who create videos with Codex, Claude Code, or another coding agent. It doesn't need an AI model, account, API key, or hosted render service of its own.
+<p align="center"><strong>100.25s → 15.05s</strong> &nbsp; · &nbsp; <strong>8 of 9 scenes reused</strong> &nbsp; · &nbsp; <strong>2,469 identical frames</strong></p>
 
-> **v0.2 alpha (under review):** a source-installable Node CLI, explicit-scene Remotion adapter, optional clean-render verification, watch mode, changed-scene contact sheets and separate audio mixing. The original Python/FFmpeg prototype remains available. The core Remotion fixture passed on Linux and macOS at the second alpha commit. The latest expanded features are awaiting fresh cross-platform CI. Automatic dependency discovery, advanced audio mixing, transitions and npm publication remain future work.
+*One measured edit of an earlier 82.3-second launch-film cut; Apple M3 Pro, 1080p/30 fps, silent video render and assembly. Not a universal speed guarantee.*
+
+## Watch the demo
+
+https://github.com/user-attachments/assets/cb122716-164d-49e4-aed5-1afe9a59bc54
+
+**50 seconds, real build logs.** See the one-scene edit, cache reuse, decoded-frame verification and agent setup. [Read the measured benchmark and its limits](docs/LAUNCH-FILM-BENCHMARK.md).
+
+> **v0.2 alpha (under review):** a source-installable Node CLI, explicit-scene Remotion adapter, optional clean-render verification, watch mode, changed-scene contact sheets and separate audio mixing. The original Python/FFmpeg prototype remains available. All four Linux/macOS CI jobs passed at the tested alpha commit; the project remains experimental. Automatic dependency discovery, advanced audio mixing, transitions and npm publication remain future work.
 
 ## Try with a coding agent
 
 Copy this single prompt into Codex, Claude Code, Cursor, or any coding agent with local filesystem and terminal access:
 
 ```text
-Read https://github.com/theamodhshetty/RenderDelta and its packages/renderdelta/README.md. Check Node and FFmpeg; run the local alpha demo in a new folder, edit one scene, run verify, and show the cache hits and decoded-frame comparison. Do not modify my existing projects.
+Read https://github.com/theamodhshetty/RenderDelta/tree/dev/v02-cli-remotion and its packages/renderdelta/README.md. Check Node and FFmpeg; run the local alpha demo in a new folder, edit one scene, run verify, and show the cache hits and decoded-frame comparison. Do not modify my existing projects.
 ```
 
 The agent can inspect the source, check prerequisites, run the demo and explain the result. No account or service is involved. The alpha is installable from a clone but is not published to npm.
@@ -43,7 +52,7 @@ The agent can inspect the source, check prerequisites, run the demo and explain 
 Requires Node 22+, FFmpeg with libx264, and ffprobe. No Python or npm registry dependency is required for the built-in demo.
 
 ```bash
-git clone https://github.com/theamodhshetty/RenderDelta.git
+git clone -b dev/v02-cli-remotion https://github.com/theamodhshetty/RenderDelta.git
 cd RenderDelta
 npm install -g ./packages/renderdelta
 mkdir -p ../rd-demo && cd ../rd-demo
@@ -63,19 +72,18 @@ Requires Python 3.10+, FFmpeg with libx264, and ffprobe on PATH.
 ```bash
 git clone https://github.com/theamodhshetty/RenderDelta.git
 cd RenderDelta/experiments/ffmpeg-poc
-
+python3 -m unittest -v test_render
 python3 render.py demo.json --cache .scene-cache --output video.mp4
 python3 render.py demo.json --cache .scene-cache --output video.mp4
 ```
 
-The second build renders zero scenes. Edit the last scene's color in `demo.json`, rerun, then check the test suite:
+The second build renders zero scenes. Now edit a scene's color in `demo.json` and rerun:
 
 ```bash
 python3 render.py demo.json --cache .scene-cache --output video.mp4
-python3 -m unittest -v test_render
 ```
 
-Read the [prototype instructions](experiments/ffmpeg-poc/README.md) for exact limitations, clean-baseline verification and troubleshooting.
+Read the [prototype instructions](experiments/ffmpeg-poc/README.md) for the clean-render comparison, exact limitations and troubleshooting.
 
 ## Evidence, not just a speed claim
 
@@ -96,7 +104,7 @@ The original prototype also powered a real 82.3-second, nine-scene Remotion laun
 
 ### Direct v0.2 Remotion fixture
 
-The second alpha commit passed its actual Remotion cold/warm/one-edit/clean test on Linux and macOS GitHub runners. The tiny 320×240 fixture reused two of three scenes and matched all 72 decoded frames on both. See [measured results and limitations](docs/V02-MEASUREMENTS.md). The newer alpha is tested separately as CI progresses.
+The second alpha commit passed its actual Remotion cold/warm/one-edit/clean test on Linux and macOS GitHub runners. The tiny 320×240 fixture reused two of three scenes and matched all 72 decoded frames on both. See [measured results and limitations](docs/V02-MEASUREMENTS.md). At commit `1727b7c`, both CLI and Remotion integration tests also passed on Linux and macOS; [test run](https://github.com/theamodhshetty/RenderDelta/actions/runs/50783343534).
 
 ## Why incremental video builds?
 
