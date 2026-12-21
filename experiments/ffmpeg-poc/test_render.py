@@ -20,7 +20,8 @@ def frame_hash(path):
 
 class TestLocalRender(unittest.TestCase):
     def test_end_to_end(self):
-        with tempfile.TemporaryDirectory() as d:
+        # Exercise spaces and Unicode in every manifest, cache and output path.
+        with tempfile.TemporaryDirectory(prefix="Café 東京 ") as d:
             d=Path(d)
             m=d/"scene.json"
             doc=json.loads((HERE/"demo.json").read_text())
