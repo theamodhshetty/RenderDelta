@@ -91,6 +91,7 @@ export function dryPlan(options){
   return {cache,output:out,scenes:planned(c,cache,options.force).map(({id,frames,key,reason,hit})=>({id,frames,key,reason,hit}))};
 }
 export async function build(options){
+  const wall=performance.now();
   const c=context(options),requested=path.resolve(options.cache??defaultCache(c.root));
   requireThat(!within(c.root,requested),'cache must be outside project');
   const cache=dir(requested),output=outPath(options.output);
@@ -100,16 +101,18 @@ export async function build(options){
   let verification;
   try{
     const result=await buildLocked(c,cache,candidate,options.force);
+    const candidateSeconds=seconds(wall);
     if(options.verify){
+      const verifyStart=performance.now();
       const fresh=fs.mkdtempSync(path.join(os.tmpdir(),'renderdelta-verify-'));
       try{
         const clean=path.join(work,'clean.mp4'),baseline=await buildLocked(c,fresh,clean,true);
-        verification={...compare(c.ffmpeg,candidate,clean),cleanRenderSeconds:baseline.totalSeconds};
+        verification={...compare(c.ffmpeg,candidate,clean),cleanRenderSeconds:baseline.totalSeconds,verificationSeconds:seconds(verifyStart)};
         requireThat(verification.identical,'verification failed: '+verification.matched+'/'+verification.frames+' decoded frames match; existing output preserved');
       }finally{fs.rmSync(fresh,{recursive:true,force:true});}
     }
     assertUnchanged(c,result.scenes);
     fs.renameSync(candidate,output);
-    return {output,cache,...result,...(verification?{verification}:{})};
+    return {output,cache,...result,candidateSeconds,wallSeconds:seconds(wall),...(verification?{verification}:{})};
   }finally{fs.rmSync(work,{recursive:true,force:true});}
 }

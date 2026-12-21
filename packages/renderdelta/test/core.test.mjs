@@ -6,7 +6,7 @@ import os from 'node:os';
 import {fileURLToPath} from 'node:url';
 import {spawnSync} from 'node:child_process';
 import {plan,validate,shaFile} from '../src/plan.mjs';
-import {frames,findExe} from '../src/media.mjs';
+import {frames,findExe,command,normalize,signature} from '../src/media.mjs';
 const cli=fileURLToPath(new URL('../bin/renderdelta.mjs',import.meta.url));
 const make=()=>fs.mkdtempSync(path.join(os.tmpdir(),'renderdelta-test-'));
 const write=(p,x)=>fs.writeFileSync(p,JSON.stringify(x,null,2));
@@ -75,5 +75,17 @@ test('Remotion cannot execute without explicit trust',()=>{
     fs.mkdirSync(path.join(root,'src'));for(const f of ['package.json','package-lock.json','src/index.tsx'])fs.writeFileSync(path.join(root,f),'{}');
     write(path.join(root,'renderdelta.json'),{version:1,video:{width:320,height:240,fps:12},remotion:{entry:'src/index.tsx',roots:['src'],globalDeps:[],scope:'global'},scenes:[{id:'one',frames:24,kind:'remotion',composition:'One',props:{},deps:[]}]});
     assert.match(run(root,['render'],false),/--trust-project/);
+  }finally{fs.rmSync(root,{recursive:true,force:true});}
+});
+
+test('full-range H.264 input is normalized to limited-range yuv420p',()=>{
+  const root=make();
+  try{
+    const f=findExe('ffmpeg'),p=findExe('ffprobe'),raw=path.join(root,'full.mp4'),out=path.join(root,'normalized.mp4');
+    const v={width:320,height:240,fps:12};
+    command(f,['-v','error','-f','lavfi','-i','color=c=blue:s=320x240:r=12','-frames:v','24','-vf','scale=in_range=tv:out_range=pc,format=yuv420p','-c:v','libx264','-color_range','pc',raw]);
+    normalize(f,p,raw,out,v,{frames:24});
+    const sig=JSON.parse(signature(p,out,v,24,true));
+    assert.equal(sig.pix_fmt,'yuv420p');assert.equal(sig.color_range,'tv');
   }finally{fs.rmSync(root,{recursive:true,force:true});}
 });

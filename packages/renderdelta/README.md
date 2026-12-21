@@ -22,7 +22,7 @@ node REPO/packages/renderdelta/bin/renderdelta.mjs render
 Edit the second scene's color in `renderdelta.json`, then run
 `node REPO/packages/renderdelta/bin/renderdelta.mjs verify`. The JSON report
 states which scenes rebuilt and why, elapsed build time, and the separate
-clean-render equality result. The verifier publishes the candidate only if
+clean-render equality result. The report distinguishes internal build time, candidate wall time (including setup), and total wall time including verification when requested. The verifier publishes the candidate only if
 all decoded frame records match the clean build. Existing output survives errors.
 
 Local install from a clone: `npm install -g ./packages/renderdelta` (writes
@@ -69,7 +69,7 @@ than silently recompress a mixed timeline.
 
 The cache is serialized with a lock directory. If a process crashes, inspect
 the process before removing a stale lock; never remove an active lock.
-Only one silent H.264 video stream, fixed dimensions and integer fps are
+Only one silent SDR H.264 video stream (normalized to limited-range BT.709), fixed dimensions and integer fps are
 supported. Audio mixing, automatic dependency analysis, watch mode and
 preview contact sheets are subsequent milestones. We do not claim this alpha
 outperforms a native renderer for every edit or machine.
