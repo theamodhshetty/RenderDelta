@@ -4,9 +4,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import {fileURLToPath} from 'node:url';
-import {spawnSync} from 'node:child_process';
+import {spawnSync,spawn} from 'node:child_process';
 import {plan,validate,shaFile} from '../src/plan.mjs';
-import {frames,findExe,command,normalize,signature} from '../src/media.mjs';
+import {frames,findExe,command,normalize,signature,streams} from '../src/media.mjs';
 const cli=fileURLToPath(new URL('../bin/renderdelta.mjs',import.meta.url));
 const make=()=>fs.mkdtempSync(path.join(os.tmpdir(),'renderdelta-test-'));
 const write=(p,x)=>fs.writeFileSync(p,JSON.stringify(x,null,2));
@@ -49,6 +49,7 @@ test('CLI cold/warm/incremental/clean comparison; corrupt cache; existing output
     assert.match(run(root,['init','--demo'],false),/EEXIST/);
     const first=run(root,['render',...flags]);assert.equal(first.rendered,3);
     const before=frames(findExe('ffmpeg'),output);
+    const saved=path.join(root,'before.mp4');fs.copyFileSync(output,saved);
     const p=run(root,['plan',...flags]);assert.ok(p.scenes.every(s=>s.hit));
     const warm=run(root,['render',...flags]);assert.equal(warm.hits,3);
     assert.deepEqual(before,frames(findExe('ffmpeg'),output));
@@ -56,6 +57,8 @@ test('CLI cold/warm/incremental/clean comparison; corrupt cache; existing output
     const inc=run(root,['verify',...flags]);assert.equal(inc.rendered,1);assert.equal(inc.hits,2);
     assert.deepEqual([inc.verification.matched,inc.verification.frames,inc.verification.identical],[72,72,true]);
     const after=frames(findExe('ffmpeg'),output);
+    const sheet=path.join(root,'review.svg');const report=run(root,['review','--before',saved,'--after',output,'--sheet',sheet]);
+    assert.equal(report.changedScenes,1);assert.equal(report.changedFrames,24);assert.equal(report.scenes[1].firstChangedFrame,24);assert.match(fs.readFileSync(sheet,'utf8'),/data:image\/png;base64,/);
     assert.deepEqual(before.slice(0,24),after.slice(0,24));assert.notDeepEqual(before.slice(24,48),after.slice(24,48));assert.deepEqual(before.slice(48),after.slice(48));
     fs.writeFileSync(path.join(cache,inc.scenes[1].key+'.mp4'),'corrupt');
     const restored=run(root,['render',...flags]);assert.equal(restored.rendered,1);assert.equal(restored.scenes[1].reason,'cache-missing-or-invalid');
@@ -88,4 +91,46 @@ test('full-range H.264 input is normalized to limited-range yuv420p',()=>{
     const sig=JSON.parse(signature(p,out,v,24,true));
     assert.equal(sig.pix_fmt,'yuv420p');assert.equal(sig.color_range,'tv');
   }finally{fs.rmSync(root,{recursive:true,force:true});}
+});
+
+test('watch builds only after a declared input edit and emits two machine-readable reports', {timeout:30000}, async()=>{
+  const top=make(),root=path.join(top,'project');fs.mkdirSync(root);
+  const out=path.join(root,'video.mp4'),manifest=path.join(root,'renderdelta.json');
+  let child;
+  try{
+    run(root,['init','--demo']);
+    const results=[],buffer={text:''};let stderr='';
+    child=spawn(process.execPath,[cli,'watch','--interval','250','--max-builds','2','--cache',path.join(top,'cache'),'--output',out],{cwd:root,stdio:['ignore','pipe','pipe']});
+    child.stderr.on('data',d=>stderr+=d);
+    child.stdout.on('data',d=>{
+      buffer.text+=d;
+      for(let i;(i=buffer.text.indexOf('\n'))>=0;){
+        const line=buffer.text.slice(0,i);buffer.text=buffer.text.slice(i+1);
+        const result=JSON.parse(line);results.push(result);
+        if(results.length===1){const doc=JSON.parse(fs.readFileSync(manifest));doc.scenes[0].color='556677';write(manifest,doc);}
+      }
+    });
+    const code=await new Promise((resolve,reject)=>{const t=setTimeout(()=>{child.kill();reject(Error('watch timed out: '+stderr));},25000);child.once('close',n=>{clearTimeout(t);resolve(n);});child.once('error',e=>{clearTimeout(t);reject(e);});});
+    assert.equal(code,0,stderr);assert.equal(results.length,2);assert.equal(results[0].rendered,3);assert.equal(results[1].rendered,1);assert.equal(results[1].hits,2);
+  }finally{child?.kill();fs.rmSync(top,{recursive:true,force:true});}
+});
+
+test('separate audio mix keeps silent-video frames bit-identical and aligns the sample clock',()=>{
+  const top=make(),root=path.join(top,'project');fs.mkdirSync(root);
+  try{
+    run(root,['init','--demo']);
+    const silent=path.join(root,'silent.mp4'),mixed=path.join(root,'mixed.mp4');
+    run(root,['render','--cache',path.join(top,'cache'),'--output',silent]);
+    const f=findExe('ffmpeg'),p=findExe('ffprobe');
+    command(f,['-v','error','-f','lavfi','-i','sine=frequency=440:sample_rate=48000','-t','2','-c:a','pcm_s16le',path.join(root,'narration.wav')]);
+    command(f,['-v','error','-f','lavfi','-i','sine=frequency=220:sample_rate=48000','-t','6','-c:a','pcm_s16le',path.join(root,'background.wav')]);
+    const planFile=path.join(root,'tracks.json');
+    write(planFile,{tracks:[{file:'narration.wav',offsetFrames:12,gainDb:-3},{file:'background.wav',offsetFrames:0,gainDb:-18}]});
+    const result=run(root,['mix','--video',silent,'--audio-plan',planFile,'--output',mixed]);
+    assert.equal(result.videoUnchanged,true);assert.equal(result.audioSamples,288000);assert.equal(result.frames,72);
+    assert.deepEqual(frames(f,silent),frames(f,mixed));assert.equal(streams(p,mixed).length,2);
+    const old=shaFile(mixed);write(planFile,{tracks:[{file:'narration.wav',offsetFrames:72,gainDb:0}]});
+    assert.match(run(root,['mix','--video',silent,'--audio-plan',planFile,'--output',mixed],false),/invalid audio track/);
+    assert.equal(shaFile(mixed),old);
+  }finally{fs.rmSync(top,{recursive:true,force:true});}
 });

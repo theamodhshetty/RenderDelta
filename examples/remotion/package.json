@@ -1,6 +1,6 @@
 {
-  "name": "renderdelta-remotion-spike",
-  "version": "0.1.0",
+  "name": "renderdelta-remotion-example",
+  "version": "0.2.0-alpha.0",
   "private": true,
   "type": "module",
   "scripts": {

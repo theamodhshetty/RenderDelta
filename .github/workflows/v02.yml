@@ -8,7 +8,6 @@ on:
   push:
     branches:
       - main
-      - "dev/v02-*"
     paths:
       - "packages/renderdelta/**"
       - "examples/remotion/**"
@@ -78,7 +77,9 @@ jobs:
           echo "RENDERDELTA_BROWSER=/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" >> "$GITHUB_ENV"
       - name: Install pinned Remotion packages
         working-directory: examples/remotion
-        run: npm ci --omit=dev
+        run: |
+          npm ci --omit=dev
+          npm audit --omit=dev --audit-level=high
       - name: Render actual Remotion project and verify
         working-directory: examples/remotion
         run: npm test

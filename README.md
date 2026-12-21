@@ -26,7 +26,7 @@ The experimental incremental build system for programmatic video.
 
 Change one scene. Reuse the rest. RenderDelta is designed for people who create videos with Codex, Claude Code, or another coding agent. It doesn't need an AI model, account, API key, or hosted render service of its own.
 
-> **v0.2 alpha (under review):** a source-installable Node CLI, explicit-scene Remotion adapter and optional clean-render verification. The original Python/FFmpeg prototype remains available. The Remotion adapter needs passing cross-platform integration tests; automatic dependency discovery, audio, transitions and npm publication are not ready.
+> **v0.2 alpha (under review):** a source-installable Node CLI, explicit-scene Remotion adapter, optional clean-render verification, watch mode, changed-scene contact sheets and separate audio mixing. The original Python/FFmpeg prototype remains available. The core Remotion fixture passed on Linux and macOS at the second alpha commit. The latest expanded features are awaiting fresh cross-platform CI. Automatic dependency discovery, advanced audio mixing, transitions and npm publication remain future work.
 
 ## Try with a coding agent
 
@@ -94,6 +94,10 @@ This is one small synthetic measurement, not a forecast for arbitrary projects.
 
 The original prototype also powered a real 82.3-second, nine-scene Remotion launch film on an Apple M3 Pro via its trusted external adapter. A single-scene edit rebuilt one scene in 15.053 s; a clean render of the same edit took 100.247 s (6.66×). All 2,469 decoded video frames matched the separate clean render before a subsequent graphic edit. See [measurement scope](docs/REMOTION-LAUNCH-BENCHMARK.md). This is evidence from the earlier Python prototype, **not a benchmark of the new Node adapter**. Reproduce it using the [published test source](experiments/ffmpeg-poc/test_render.py) and [test log](experiments/ffmpeg-poc/tests.log).
 
+### Direct v0.2 Remotion fixture
+
+The second alpha commit passed its actual Remotion cold/warm/one-edit/clean test on Linux and macOS GitHub runners. The tiny 320×240 fixture reused two of three scenes and matched all 72 decoded frames on both. See [measured results and limitations](docs/V02-MEASUREMENTS.md). The newer alpha is tested separately as CI progresses.
+
 ## Why incremental video builds?
 
 Programmatic video can be expensive to render: change a few words, and an entire timeline may render again. RenderDelta aims to turn each trusted, isolated scene into a reusable build artifact.
@@ -112,11 +116,11 @@ The other half of the problem is trust. An unproven dependency should trigger a 
 
 | Working prototype | In development |
 |---|---|
-| Independent silent scenes | Direct Remotion adapter in alpha; integration validation pending |
+| Independent silent scenes; direct Remotion adapter tested on a small fixture | Arbitrary timeline decomposition |
 | Content-addressed dependency cache | Enforced/discovered dependency scope |
-| Compatible H.264 segment assembly | Separate audio and validated transitions |
-| Clean-vs-incremental decoded-frame tests | Changed-scene visual feedback |
-| Source-installable Node CLI and runnable fixtures | Package publication and multi-platform validation |
+| Compatible SDR H.264 segment assembly; separate local audio mix | Advanced mix and validated transitions |
+| Clean-vs-incremental decoded-frame tests; changed-scene contact sheets | Expanded visual QA |
+| Source-installable Node CLI, watch mode and runnable fixtures | Package publication and broad production testing |
 
 [Read the architecture and benchmark gates →](docs/ARCHITECTURE.md)
 

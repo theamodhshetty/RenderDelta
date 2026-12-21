@@ -33,6 +33,8 @@ export function context({manifest,browser,trust=false}){
 }
 function checkTarget(ctx,cache,output){
   requireThat(!within(cache,output),'output must be outside cache');
+  const inputs=[ctx.source,...(ctx.doc.remotion?.globalDeps??[]).map(p=>path.resolve(ctx.root,p)),...ctx.doc.scenes.flatMap(s=>(s.deps??[]).map(p=>path.resolve(ctx.root,p)))];
+  requireThat(!inputs.includes(output),'output cannot replace a declared project input');
   requireThat(!within(ctx.root,cache),'cache must be outside project (use a dedicated external directory)');
   if(ctx.doc.remotion)for(const d of [...ctx.doc.remotion.roots,'src','public'])requireThat(!within(path.resolve(ctx.root,d),output),'output must be outside dependency roots');
 }

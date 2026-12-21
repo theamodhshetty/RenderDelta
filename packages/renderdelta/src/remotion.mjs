@@ -25,9 +25,28 @@ export async function adapter(info,root,entry,video){
   const r=await import(pathToFileURL(info.renderer).href),b=await import(pathToFileURL(info.bundler).href);
   const renderer=r.default??r,bundler=b.default??b;
   const serveUrl=await bundler.bundle({entryPoint:path.join(root,entry),rootDir:root,onProgress:()=>{}});
-  return {async render(scene,out){
+  return {async inspect(id){return renderer.selectComposition({serveUrl,id,inputProps:{},browserExecutable:info.bin,logLevel:'error'});},async render(scene,out){
     const composition=await renderer.selectComposition({serveUrl,id:scene.composition,inputProps:scene.props,browserExecutable:info.bin,logLevel:'error'});
     requireThat(composition.durationInFrames===scene.frames&&composition.width===video.width&&composition.height===video.height&&composition.fps===video.fps,'composition does not match declared dimensions, fps or duration: '+scene.id);
     await renderer.renderMedia({serveUrl,composition,inputProps:scene.props,codec:'h264',outputLocation:out,browserExecutable:info.bin,muted:true,concurrency:2,overwrite:true,logLevel:'error'});
   },close(){if(path.isAbsolute(serveUrl)&&path.basename(serveUrl).startsWith('remotion-webpack-bundle-'))fs.rmSync(serveUrl,{recursive:true,force:true});}};
+}
+
+export async function generateManifest({root,entry,ids,browser,trust}){
+  requireThat(trust,'Remotion executes project code; use --trust-project only for a trusted project');
+  requireThat(Array.isArray(ids)&&ids.length>0&&new Set(ids).size===ids.length&&ids.every(id=>/^[a-zA-Z0-9_-]+$/.test(id)),'specify a unique ordered list of independent composition IDs (--scenes A,B,C)');
+  requireThat(typeof entry==='string'&&!path.isAbsolute(entry),'entry must be project-relative');
+  // Validate the exact entry prior to running any trusted project code.
+  const {local}=await import('./plan.mjs');local(root,entry);
+  const folder=path.posix.dirname(entry);
+  requireThat(folder!=='.','put the entry and source in an explicit dependency directory (e.g. src/index.tsx)');
+  const info=identify(root,browser),a=await adapter(info,root,entry,null);
+  try{
+    const metadata=[];
+    for(const id of ids)metadata.push(await a.inspect(id));
+    const video={width:metadata[0].width,height:metadata[0].height,fps:metadata[0].fps};
+    requireThat(metadata.every(m=>m.width===video.width&&m.height===video.height&&m.fps===video.fps),'selected compositions must have a common resolution and fps');
+    const roots=[...new Set([folder,...['src','public'].filter(p=>fs.existsSync(path.join(root,p)))])];
+    return {version:1,video,remotion:{entry,roots,globalDeps:[],scope:'global'},scenes:metadata.map((m,i)=>({id:ids[i],kind:'remotion',composition:ids[i],frames:m.durationInFrames,props:{},deps:[]}))};
+  }finally{a.close();}
 }

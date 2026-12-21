@@ -16,6 +16,12 @@ Use an executable path such as `/Applications/Google Chrome.app/Contents/MacOS/G
 or `/usr/bin/google-chrome`, not an app bundle. No automatic browser install
 is performed by RenderDelta.
 
+Generate a manifest from selected composition metadata without writing frame counts by hand (the selected order and independence are your responsibility):
+
+```sh
+node ../../packages/renderdelta/bin/renderdelta.mjs init --remotion --entry src/index.tsx --scenes Intro,Diagram,Outro --trust-project --manifest imported.json
+```
+
 To try the workflow yourself in this directory (trusted source only):
 
 ```sh

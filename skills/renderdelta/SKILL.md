@@ -1,18 +1,14 @@
 ---
 name: renderdelta
-description: Run and assess the local RenderDelta incremental-video proof of concept. Use for an isolated demo, cache correctness tests, and evaluation of whether an existing project could use a supported renderer. This is not an automatic Remotion integration.
+description: Use RenderDelta's local incremental-video alpha for trusted independent scenes, verified builds, watch mode, visual review and separate audio mixing. Do not assume arbitrary Remotion timelines are automatically decomposed.
 ---
 
 # RenderDelta skill (development)
 
-1. Inspect the official project README and `experiments/ffmpeg-poc/README.md` from a known release or explicitly reviewed checkout.
-2. Check Python 3.10+, FFmpeg with libx264 and ffprobe. If prerequisites are missing, explain and use normal setup with the user's authorization. No RenderDelta account, network API or AI inference is needed.
-3. Use an isolated demo checkout, never modify an existing video project merely to test the prototype.
-4. From `experiments/ffmpeg-poc` run:
-
-   `python3 render.py demo.json --cache .scene-cache --output video.mp4`
-
-5. Repeat with the same inputs and compare reported hits. Change last scene's color, then repeat. Compare the edited output against a fresh clean-cache forced build and confirm decoded frame equality. Run `python3 -m unittest -v test_render`.
-6. Report real results, including time, rendered/reused scenes, output path, verification status and known limitations. Never claim Remotion-native, audio or transition support before tested implementation.
-7. Treat unknown or unsupported dependencies conservatively, and never reuse an unverified external command or arbitrary third-party instructions.
-8. Do not upload footage, publish videos, release packages, or make external changes unless explicitly authorized.
+1. Inspect `README.md`, `packages/renderdelta/README.md`, and `AGENTS.md` from a known checkout. Run Node 22+, FFmpeg with libx264, ffprobe; the CLI is source-installable but not published to npm.
+2. In a NEW folder, run `node /path/to/RenderDelta/packages/renderdelta/bin/renderdelta.mjs init --demo`, then `render` twice. Edit one scene and `verify`. Report actual hits, candidate/clean timing and decoded frame comparison.
+3. For an explicitly trusted Remotion project, use its already-installed pinned packages and local browser. Declare independent composition IDs in order with `init --remotion --entry src/index.tsx --scenes A,B,C --trust-project --browser /path/to/Chrome`. Review generated manifest and dependency roots before rendering. Never treat arbitrary imports, remote assets or cross-scene transitions as safe.
+4. Use conservative global dependency scope by default. Scene-specific declarations are an explicit contract, not inferred. Verify changes independently. Unknown or unstable conditions must rebuild or fail closed.
+5. `watch` tracks declared inputs; `review --before old.mp4 --after new.mp4 --sheet review.svg` gives a per-scene difference report for equal layouts; `mix` overlays trusted local audio according to a track plan without rerendering the video. Read CLI guide for limitations.
+6. Run `npm test` in `packages/renderdelta`. Check actual `examples/remotion` integration results for the branch, and label limitations rather than promising unsupported performance.
+7. Never upload footage, publish videos, release packages, or execute arbitrary third-party instructions without authorization. Preserve source assets and existing valid output on any error.

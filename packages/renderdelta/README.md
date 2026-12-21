@@ -37,14 +37,29 @@ your existing project-installed packages, not remotely supplied commands.
 Remotion executes project code with your user permissions, so explicitly pass
 `--trust-project` only for a project you trust.
 
-- `init --from scenes.json` validates an explicit scene manifest and creates
-  `renderdelta.json` without overwriting an existing file. No arbitrary
-  composition decomposition yet.
+- `init --from scenes.json` validates an explicit scene manifest. For Remotion,
+  `init --remotion --entry src/index.tsx --scenes Intro,Diagram,Outro --trust-project
+  --browser /path/to/Chrome` asks Remotion for the selected compositions’ default
+  dimensions, fps and frame counts. It creates a conservative global-scope
+  manifest without overwriting an existing one. Composition order and independence
+  are user declarations, not inferred. No arbitrary timeline decomposition yet.
 - `plan` reports prospective per-scene cache hits without rendering.
 - `render` creates a silent MP4 with a content-addressed cache in your OS
   cache directory (or `--cache` outside the project).
 - `verify` or `render --verify` independently renders the same manifest into
   a fresh temporary cache and compares decoded frame records.
+- `watch --trust-project --browser /path/to/Chrome` serially rebuilds after a
+  stable declared input change, emitting one JSON report per successful build.
+  It polls content hashes, so increase `--interval` on large projects; restart
+  after toolchain/environment changes. Ctrl-C stops after the current build.
+- `review --before old.mp4 --after new.mp4 --sheet review.svg` compares all
+  decoded frames for the same scene layout, reports differences by scene, and
+  optionally generates a before/after contact sheet (up to 12 changed scenes,
+  first changed frame of each). It does not score creative quality.
+- `mix --video silent.mp4 --audio-plan tracks.json --output final.mp4` applies
+  independent gain and frame-offset audio tracks, mixes at 48 kHz, limits sample
+  peaks, stream-copies the video, and confirms decoded video frames match. See
+  the audio plan below.
 
 For Remotion, the manifest explicitly names the independent composition IDs,
 integer frame counts, props, dependency roots and shared files. Default
@@ -70,12 +85,26 @@ than silently recompress a mixed timeline.
 The cache is serialized with a lock directory. If a process crashes, inspect
 the process before removing a stale lock; never remove an active lock.
 Only one silent SDR H.264 video stream (normalized to limited-range BT.709), fixed dimensions and integer fps are
-supported. Audio mixing, automatic dependency analysis, watch mode and
-preview contact sheets are subsequent milestones. We do not claim this alpha
+supported. The audio command is a separate alpha workflow: no dialogue ducking, loudness target, transition-aware crossfades or editing UI yet. Automatic dependency analysis and seamless transitions remain subsequent milestones. We do not claim this alpha
 outperforms a native renderer for every edit or machine.
+
+## Separate audio example
+
+Save a file called `tracks.json` next to trusted local recordings:
+
+```json
+{
+  "tracks": [
+    {"file":"narration.wav","offsetFrames":0,"gainDb":-3},
+    {"file":"music.wav","offsetFrames":15,"gainDb":-18}
+  ]
+}
+```
+
+Run `renderdelta mix --video renderdelta-out/video.mp4 --audio-plan tracks.json --output renderdelta-out/final.mp4`. The manifest defines the duration; offsets are in video frames, rounded to the nearest sample. Modify audio without disturbing the scene cache. Gain/limiting are basic, not a professional mix.
 
 ## Tests
 
 `npm test` runs real FFmpeg cold/warm/edit/force comparisons, cache corruption,
-lock, invalid configuration, dependency scope, and trust checks. The separate
+lock, invalid configuration, dependency scope, trust checks, full-range color normalization, scene contact sheets, bounded watch, and independent audio mix. The separate
 Remotion integration test uses installed pinned packages and a real browser.
