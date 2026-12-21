@@ -77,6 +77,11 @@ Tests exercise cold render, warm reuse, one changed scene, full clean baseline,
 decoded-frame equality, untouched frame equality, asset hashing, corrupted-cache
 recovery, invalid manifests, and trusted/untrusted external commands. Stdlib only.
 
+The short-scene test (verified with FFmpeg 9.1) feeds a trusted adapter 11 RGB
+frames at 12 fps when the manifest requires 12. It checks for a frame-count
+error, verifies the previous export is unchanged, then restores the missing
+frame and compares the cached render with a clean render frame by frame.
+
 For any real project:
     python3 render.py project.json --cache .scene-cache --output incremental.mp4 --allow-external
     python3 render.py project.json --cache .fresh-cache --output full.mp4 --force --allow-external

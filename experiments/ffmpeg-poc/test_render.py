@@ -104,5 +104,36 @@ subprocess.run(["ffmpeg","-v","error","-y","-f","lavfi","-i","color=c=0x"+color+
             self.assertEqual(c["rendered"],1)
             self.assertNotEqual(frame_hash(d/"a.mp4"),frame_hash(d/"c.mp4"))
 
+    def test_short_external_scene_preserves_output(self):
+        with tempfile.TemporaryDirectory() as d:
+            d=Path(d)
+            m,cache,out=d/"m.json",d/"cache",d/"out.mp4"
+            source=d/"scene.rgb"
+            frames=[bytes([20*i,40,150])*(64*64) for i in range(12)]
+            scene={"id":"custom","kind":"external","frames":12,"deps":["scene.rgb"],
+                   "argv":["ffmpeg","-v","error","-nostdin","-f","rawvideo","-pixel_format","rgb24",
+                           "-video_size","64x64","-framerate","{fps}","-i","scene.rgb",
+                           "-c:v","libx264","-pix_fmt","yuv420p","{output}"]}
+            m.write_text(json.dumps({"video":{"width":64,"height":64,"fps":12},"scenes":[scene]}))
+            source.write_bytes(b"".join(frames))
+            call(m,cache,out,"--allow-external")
+            original_frames=frame_hash(out)
+            self.assertEqual(len(original_frames),12)
+            original=out.read_bytes()
+
+            # Drop one whole frame so the adapter emits a decodable but short video.
+            source.write_bytes(b"".join(frames[:-1]))
+            failed=call(m,cache,out,"--allow-external",check=False)
+            self.assertEqual(failed.returncode,1)
+            self.assertIn("wrong frame count",failed.stderr)
+            self.assertEqual(out.read_bytes(),original)
+
+            source.write_bytes(b"".join(frames))
+            restored=call(m,cache,out,"--allow-external")
+            self.assertEqual(restored["hits"],1)
+            call(m,d/"clean-cache",d/"clean.mp4","--allow-external")
+            self.assertEqual(frame_hash(out),original_frames)
+            self.assertEqual(frame_hash(d/"clean.mp4"),original_frames)
+
 if __name__=="__main__":
     unittest.main()
