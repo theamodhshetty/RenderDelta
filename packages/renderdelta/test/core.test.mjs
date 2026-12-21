@@ -19,8 +19,8 @@ function run(root,args,ok=true) {
 test('scope: declared per-scene files; new source and shared dependency rebuild every scene',()=>{
   const root=make();
   try{
-    fs.mkdirSync(path.join(root,'src'));
-    for(const f of ['package.json','package-lock.json','src/index.tsx','src/one.tsx','src/two.tsx','src/shared.ts'])fs.writeFileSync(path.join(root,f),'initial');
+    fs.mkdirSync(path.join(root,'src'));fs.mkdirSync(path.join(root,'public'));
+    for(const f of ['package.json','package-lock.json','src/index.tsx','src/one.tsx','src/two.tsx','src/shared.ts','src/style.css','public/font.woff2'])fs.writeFileSync(path.join(root,f),'initial');
     const doc={version:1,video:{width:320,height:240,fps:12},remotion:{entry:'src/index.tsx',roots:['src'],globalDeps:['src/shared.ts'],scope:'declared'},scenes:['one','two'].map(id=>({id,frames:24,kind:'remotion',composition:id,props:{},deps:['src/'+id+'.tsx']}))};
     const tool={renderer:'test'};
     const first=plan(doc,root,tool),prev=Object.fromEntries(first.map(s=>[s.id,s]));
@@ -31,6 +31,14 @@ test('scope: declared per-scene files; new source and shared dependency rebuild 
     const previous=Object.fromEntries(plan(doc,root,tool).map(s=>[s.id,s]));
     fs.writeFileSync(path.join(root,'src/new.ts'),'new');
     assert.ok(plan(doc,root,tool,previous).every(s=>s.reason==='global-dependencies-changed'));
+    // Same URL/path, different asset bytes: shared stylesheet and font invalidate.
+    for(const dep of ['src/style.css','public/font.woff2','package-lock.json']){
+      const prior=Object.fromEntries(plan(doc,root,tool).map(s=>[s.id,s]));
+      fs.writeFileSync(path.join(root,dep),'new bytes at same path');
+      assert.ok(plan(doc,root,tool,prior).every(s=>s.reason==='global-dependencies-changed'),dep);
+    }
+    const pinned=Object.fromEntries(plan(doc,root,tool).map(s=>[s.id,s]));
+    assert.ok(plan(doc,root,{renderer:'updated'},pinned).every(s=>s.reason==='global-dependencies-changed'));
     doc.remotion.scope='global';
     const safe=Object.fromEntries(plan(doc,root,tool).map(s=>[s.id,s]));
     fs.writeFileSync(path.join(root,'src/two.tsx'),'edit');

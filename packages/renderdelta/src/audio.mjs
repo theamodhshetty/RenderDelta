@@ -32,7 +32,8 @@ export function mix({manifest,video,plan,output}){
     command(ffmpeg,['-v','error','-nostdin','-y','-i',source,...inputs.flatMap(t=>['-i',t.file]),'-filter_complex',graph,'-map','0:v:0','-map','[mix]','-c:v','copy','-c:a','aac','-ar','48000','-ac','2','-b:a','192k','-video_track_timescale',String(v.fps*1000),'-movflags','+faststart+write_colr',temp]);
     const media=streams(probe,temp,true),vid=media.find(s=>s.codec_type==='video'),audio=media.find(s=>s.codec_type==='audio');
     requireThat(media.length===2&&vid&&audio&&Number(vid.nb_read_frames)===frameCount&&audio.codec_name==='aac'&&audio.sample_rate==='48000'&&audio.channels===2,'unexpected mixed stream properties');
-    requireThat(Math.abs(Number(audio.duration)*48000-samples)<=1024,'mixed audio duration differs by more than one AAC packet');
+    requireThat(audio.time_base==='1/48000'&&Number(audio.start_pts)===0,'mixed audio must start on the video sample clock');
+    requireThat(Number.isSafeInteger(Number(audio.duration_ts))&&Math.abs(Number(audio.duration_ts)-samples)<=1024,'mixed audio duration differs by more than one AAC packet');
     const before=frames(ffmpeg,source),after=frames(ffmpeg,temp);
     requireThat(before.length===after.length&&before.every((h,i)=>h===after[i]),'mixed output changed decoded video frames; original preserved');
     requireThat(sourceHash===shaFile(source)&&planHash===shaFile(audioPlan)&&inputs.every(t=>shaFile(t.file)===t.sha),'media changed during audio mix');

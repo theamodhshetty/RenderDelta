@@ -39,7 +39,7 @@ function checkTarget(ctx,cache,output){
   if(ctx.doc.remotion)for(const d of [...ctx.doc.remotion.roots,'src','public'])requireThat(!within(path.resolve(ctx.root,d),output),'output must be outside dependency roots');
 }
 function tryHit(c,s,cache,force){
-  if(force)return false;
+  if(force||s.cache==='never')return false;
   const file=path.join(cache,s.key+'.mp4'),meta=path.join(cache,s.key+'.json');
   try {const m=json(meta);if(m.key!==s.key||m.sha!==shaFile(file))return false;signature(c.probe,file,c.doc.video,s.frames);return true;} catch {return false;}
 }
@@ -57,12 +57,14 @@ async function buildLocked(c,cache,out,force=false){
   try{fs.mkdirSync(lock);}catch(e){if(e.code==='EEXIST')throw Error('cache is locked; finish the other build or inspect a crashed process before removing '+lock);throw e;}
   const start=performance.now(),v=c.doc.video;
   let renderAdapter=null,common=null;
-  const stats=[],files=[];
+  const stats=[],files=[],volatileFiles=[];
   try{
     const scenes=planned(c,cache,force);
     if(scenes.some(s=>!s.hit&&s.kind==='remotion'))renderAdapter=await adapter(c.info,c.root,c.doc.remotion.entry,v);
     for(const s of scenes){
-      const t=performance.now(),file=path.join(cache,s.key+'.mp4'),meta=path.join(cache,s.key+'.json');
+      const t=performance.now(),volatile=s.cache==='never';
+      const file=path.join(cache,s.key+(volatile?'-volatile-'+randomUUID():'')+'.mp4'),meta=path.join(cache,s.key+'.json');
+      if(volatile)volatileFiles.push(file);
       if(!s.hit){
         const work=fs.mkdtempSync(path.join(cache,'.work-'));
         try{
@@ -70,7 +72,8 @@ async function buildLocked(c,cache,out,force=false){
           if(s.kind==='remotion')await renderAdapter.render(s,raw);
           normalize(c.ffmpeg,c.probe,s.kind==='remotion'?raw:null,temp,v,s);
           assertUnchanged(c,scenes);
-          fs.renameSync(temp,file);atomic(meta,JSON.stringify({key:s.key,sha:shaFile(file)}));
+          fs.renameSync(temp,file);
+          if(!volatile)atomic(meta,JSON.stringify({key:s.key,sha:shaFile(file)}));
         }finally{fs.rmSync(work,{recursive:true,force:true});}
       }
       const sig=signature(c.probe,file,v,s.frames);requireThat(common===null||common===sig,'incompatible encoded chunks: '+s.id);common=sig;
@@ -83,7 +86,7 @@ async function buildLocked(c,cache,out,force=false){
     assertUnchanged(c,scenes);
     atomic(statePath(cache),JSON.stringify(Object.fromEntries(scenes.map(s=>[s.id,{key:s.key,globalKey:s.globalKey,sceneKey:s.sceneKey}]))));
     return {frames:scenes.reduce((n,s)=>n+s.frames,0),scenes:stats,rendered:stats.filter(s=>s.status==='rendered').length,hits:stats.filter(s=>s.status==='hit').length,assemblySeconds:seconds(t),totalSeconds:seconds(start)};
-  }finally{try{renderAdapter?.close();}finally{fs.rmSync(lock,{recursive:true,force:true});}}
+  }finally{try{renderAdapter?.close();}finally{try{for(const file of volatileFiles)fs.rmSync(file,{force:true});}finally{fs.rmSync(lock,{recursive:true,force:true});}}}
 }
 export function dryPlan(options){
   const c=context(options),requested=path.resolve(options.cache??defaultCache(c.root));

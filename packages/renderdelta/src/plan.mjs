@@ -52,11 +52,12 @@ export function validate(doc,root) {
   requireThat(Array.isArray(doc.scenes)&&doc.scenes.length>0&&doc.scenes.length<=1000,'scenes must contain 1–1000 entries');
   const ids=new Set();
   for(const s of doc.scenes){
-    keys(s,['id','frames','kind','color','composition','props','deps'],['id','frames','kind']);
+    keys(s,['id','frames','kind','color','composition','props','deps','cache'],['id','frames','kind']);
     requireThat(str(s.id)&&/^[a-zA-Z0-9_-]+$/.test(s.id)&&!ids.has(s.id)&&int(s.frames,1,216000),'invalid or duplicate scene: '+s.id);ids.add(s.id);
-    if(s.kind==='color'){keys(s,['id','frames','kind','color'],['id','frames','kind','color']);requireThat(/^[a-fA-F0-9]{6}$/.test(s.color),'invalid color');}
+    requireThat(!own(s,'cache')||s.cache==='never','cache must be omitted or "never"');
+    if(s.kind==='color'){keys(s,['id','frames','kind','color','cache'],['id','frames','kind','color']);requireThat(/^[a-fA-F0-9]{6}$/.test(s.color),'invalid color');}
     else if(s.kind==='remotion'){
-      keys(s,['id','frames','kind','composition','props','deps'],['id','frames','kind','composition','props','deps']);
+      keys(s,['id','frames','kind','composition','props','deps','cache'],['id','frames','kind','composition','props','deps']);
       requireThat(str(s.composition)&&/^[a-zA-Z0-9_-]+$/.test(s.composition)&&obj(s.props)&&strings(s.deps),'invalid Remotion scene: '+s.id);
       for(const p of s.deps)local(root,p);
       requireThat(doc.remotion,'Remotion settings required');
@@ -91,6 +92,6 @@ export function plan(doc,root,tool,prior={},force=false) {
     const sceneKey=dig({scene:s,deps:fileHashes(root,s.deps??[])});
     const key=dig({globalKey,sceneKey});
     const old=Object.hasOwn(prior,s.id)?prior[s.id]:undefined;
-    return {...s,key,sceneKey,globalKey,reason:force?'forced':!old?'new-scene':old.globalKey!==globalKey?'global-dependencies-changed':old.sceneKey!==sceneKey?'scene-changed':'unchanged'};
+    return {...s,key,sceneKey,globalKey,reason:s.cache==='never'?'volatile-inputs':force?'forced':!old?'new-scene':old.globalKey!==globalKey?'global-dependencies-changed':old.sceneKey!==sceneKey?'scene-changed':'unchanged'};
   });
 }

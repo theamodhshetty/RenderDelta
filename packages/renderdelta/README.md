@@ -23,7 +23,10 @@ Edit the second scene's color in `renderdelta.json`, then run
 `node REPO/packages/renderdelta/bin/renderdelta.mjs verify`. The JSON report
 states which scenes rebuilt and why, elapsed build time, and the separate
 clean-render equality result. The report distinguishes internal build time, candidate wall time (including setup), and total wall time including verification when requested. The verifier publishes the candidate only if
-all decoded frame records match the clean build. Existing output survives errors.
+all decoded frame records match the clean build. Exact equality is strict;
+a genuinely non-deterministic scene may fail verification, preserving the
+previous output. PSNR/SSIM can be useful future diagnostic metrics, not cache
+authorization or a replacement for exact same-environment verification. Existing output survives errors.
 
 Local install from a clone: `npm install -g ./packages/renderdelta` (writes
 to your npm global prefix; an npm publication is deliberately disabled).
@@ -77,8 +80,14 @@ The adapter uses the Remotion programmatic API with fixed render settings; custo
 
 **Trust boundary:** we do not discover arbitrary imports, external data, time,
 randomness, system fonts, network dependencies, or cross-scene composition
-behavior. Do not use the cache for these until the project makes them explicit
-and deterministic. A passing verification on one edit does not prove all
+behavior. Prefer vendored local assets/fonts and seeded frame-based inputs; include
+their bytes and any configuration in the declared dependency roots. If an
+independent scene cannot be made deterministic, set its optional manifest
+field `"cache": "never"` to render it fresh every build without publishing a
+reusable segment. Mark every affected scene (or use `--force` for a one-shot
+full rebuild). This is an explicit opt-out, not automatic detection. Do not
+use caching for unknown, undeclared or cross-scene inputs. Watch reacts only
+to declared edits, not changes to a remote URL or clock. A passing verification on one edit does not prove all
 future edits safe. The tool may abort on incompatible video streams rather
 than silently recompress a mixed timeline.
 
@@ -101,10 +110,15 @@ Save a file called `tracks.json` next to trusted local recordings:
 }
 ```
 
-Run `renderdelta mix --video renderdelta-out/video.mp4 --audio-plan tracks.json --output renderdelta-out/final.mp4`. The manifest defines the duration; offsets are in video frames, rounded to the nearest sample. Modify audio without disturbing the scene cache. Gain/limiting are basic, not a professional mix.
+Run `renderdelta mix --video renderdelta-out/video.mp4 --audio-plan tracks.json --output renderdelta-out/final.mp4`. The manifest defines the duration; offsets are in video frames, rounded to the nearest sample. Modify audio without disturbing the scene cache. Keep a continuous narration
+track across scene boundaries at its timeline offset. Cached visual segments
+are silent; the final mixer encodes AAC once, rather than concatenating
+AAC-encoded scenes (which can introduce priming/padding at cuts). Gain/limiting
+are basic, not a professional mix.
 
 ## Tests
 
 `npm test` runs real FFmpeg cold/warm/edit/force comparisons, cache corruption,
-lock, invalid configuration, dependency scope, trust checks, full-range color normalization, scene contact sheets, bounded watch, and independent audio mix. The separate
+lock, invalid configuration, dependency scope, trust checks, full-range color normalization, scene contact sheets, bounded watch, and independent audio mix, including a 24-scene 29fps continuity regression
+against one uninterrupted visual composition and cache bypass for volatile scenes. The separate
 Remotion integration test uses installed pinned packages and a real browser.
