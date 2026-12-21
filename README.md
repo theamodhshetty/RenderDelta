@@ -7,7 +7,8 @@
 </p>
 
 <p align="center">
-  <a href="#try-with-a-coding-agent"><strong>Try with your coding agent</strong></a> ·
+  <a href="#watch-the-demo"><strong>Watch the demo</strong></a> ·
+  <a href="#try-with-a-coding-agent">Try with your coding agent</a> ·
   <a href="#run-the-demo">Run the demo</a> ·
   <a href="docs/ARCHITECTURE.md">Architecture</a> ·
   <a href="CONTRIBUTING.md">Contribute</a>
@@ -22,21 +23,27 @@
 
 # RenderDelta
 
-The experimental incremental build system for programmatic video.
+**Change one scene. Reuse the rest.** Local-first incremental rendering for programmatic video, built for coding agents and the people who use them.
 
-Change one scene. Reuse the rest. RenderDelta is designed for people who create videos with Codex, Claude Code, or another coding agent. It doesn't need an AI model, account, API key, or hosted render service of its own.
+<p align="center"><strong>100.25s → 15.05s</strong> &nbsp; · &nbsp; <strong>8 of 9 scenes reused</strong> &nbsp; · &nbsp; <strong>2,469 identical frames</strong></p>
 
-> **Early development:** today, the runnable prototype uses Python and FFmpeg, with separate silent video scenes. The native Remotion adapter, audio, transitions, automatic dependency discovery and npm installer are not production-ready yet.
+*One measured edit of an earlier 82.3-second launch-film cut; Apple M3 Pro, 1080p/30 fps, silent video render and assembly. Not a universal speed guarantee.*
+
+## Watch the demo
+
+https://github.com/user-attachments/assets/cb122716-164d-49e4-aed5-1afe9a59bc54
+
+**50 seconds, real build logs.** See the one-scene edit, cache reuse, decoded-frame verification and agent setup. [Read the measured benchmark and its limits](docs/LAUNCH-FILM-BENCHMARK.md).
 
 ## Try with a coding agent
 
-Copy this single prompt into Codex, Claude Code, Cursor, or any coding agent with local filesystem and terminal access:
+**Copy the prompt below into Claude Code, Codex, Cursor, or any coding agent with a terminal.** No RenderDelta account, API key or hosted rendering service required.
 
 ```text
-Read https://github.com/theamodhshetty/RenderDelta and its experiments/ffmpeg-poc/README.md. Check the local prerequisites, then clone and run the isolated prototype and tests. Edit one scene, verify cache reuse and decoded-frame equality against a clean render, and show me the measured result. Do not modify my existing project or claim native Remotion support.
+Run the RenderDelta demo from https://github.com/theamodhshetty/RenderDelta in a fresh clone. Follow AGENTS.md, test it before editing, then change one scene and compare cached vs clean output. Show me timings and frame equality. Leave my existing projects untouched.
 ```
 
-The agent can inspect the source, check Python/FFmpeg, run the demo and explain the result. No separate RenderDelta account or service is involved. The exact install command for the future package will be documented only after release testing.
+> **Early prototype:** the runnable main branch uses Python and FFmpeg, with independent silent video scenes and an explicit external-renderer adapter. The experimental Node/Remotion v0.2 alpha is in [draft PR #4](https://github.com/theamodhshetty/RenderDelta/pull/4); it is not an npm release.
 
 ## Run the demo
 
@@ -45,19 +52,18 @@ Requires Python 3.10+, FFmpeg with libx264, and ffprobe on PATH.
 ```bash
 git clone https://github.com/theamodhshetty/RenderDelta.git
 cd RenderDelta/experiments/ffmpeg-poc
-
+python3 -m unittest -v test_render
 python3 render.py demo.json --cache .scene-cache --output video.mp4
 python3 render.py demo.json --cache .scene-cache --output video.mp4
 ```
 
-The second build renders zero scenes. Edit the last scene's color in `demo.json`, rerun, then check the test suite:
+The second build renders zero scenes. Now edit a scene's color in `demo.json` and rerun:
 
 ```bash
 python3 render.py demo.json --cache .scene-cache --output video.mp4
-python3 -m unittest -v test_render
 ```
 
-Read the [prototype instructions](experiments/ffmpeg-poc/README.md) for exact limitations, clean-baseline verification and troubleshooting.
+Read the [prototype instructions](experiments/ffmpeg-poc/README.md) for the clean-render comparison, exact limitations and troubleshooting.
 
 ## Evidence, not just a speed claim
 
