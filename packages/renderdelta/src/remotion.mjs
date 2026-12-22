@@ -32,12 +32,21 @@ export async function adapter(info,root,entry,video){
   },close(){if(path.isAbsolute(serveUrl)&&path.basename(serveUrl).startsWith('remotion-webpack-bundle-'))fs.rmSync(serveUrl,{recursive:true,force:true});}};
 }
 
-export async function generateManifest({root,entry,ids,browser,trust}){
+export async function generateManifest({root,entry,ids,moduleSpec,browser,trust}){
   requireThat(trust,'Remotion executes project code; use --trust-project only for a trusted project');
   requireThat(Array.isArray(ids)&&ids.length>0&&new Set(ids).size===ids.length&&ids.every(id=>/^[a-zA-Z0-9_-]+$/.test(id)),'specify a unique ordered list of independent composition IDs (--scenes A,B,C)');
   requireThat(typeof entry==='string'&&!path.isAbsolute(entry),'entry must be project-relative');
   // Validate the exact entry prior to running any trusted project code.
   const {local}=await import('./plan.mjs');local(root,entry);
+  const modules=new Map();
+  if(moduleSpec!==undefined){
+    for(const item of moduleSpec.split(',')){
+      const parts=item.split('=');
+      requireThat(parts.length===2&&ids.includes(parts[0].trim())&&!modules.has(parts[0].trim()),'--modules requires unique Composition=project-relative-file mappings');
+      const file=parts[1].trim();local(root,file);modules.set(parts[0].trim(),file);
+    }
+    requireThat(modules.size===ids.length,'--modules must map every requested composition');
+  }
   const folder=path.posix.dirname(entry);
   requireThat(folder!=='.','put the entry and source in an explicit dependency directory (e.g. src/index.tsx)');
   const info=identify(root,browser),a=await adapter(info,root,entry,null);
@@ -47,6 +56,6 @@ export async function generateManifest({root,entry,ids,browser,trust}){
     const video={width:metadata[0].width,height:metadata[0].height,fps:metadata[0].fps};
     requireThat(metadata.every(m=>m.width===video.width&&m.height===video.height&&m.fps===video.fps),'selected compositions must have a common resolution and fps');
     const roots=[...new Set([folder,...['src','public'].filter(p=>fs.existsSync(path.join(root,p)))])];
-    return {version:1,video,remotion:{entry,roots,globalDeps:[],scope:'global'},scenes:metadata.map((m,i)=>({id:ids[i],kind:'remotion',composition:ids[i],frames:m.durationInFrames,props:{},deps:[]}))};
+    return {version:1,video,remotion:{entry,roots,globalDeps:[],scope:modules.size?'auto':'global'},scenes:metadata.map((m,i)=>({id:ids[i],kind:'remotion',composition:ids[i],frames:m.durationInFrames,props:{},deps:[],...(modules.size?{module:modules.get(ids[i])}:{})}))};
   }finally{a.close();}
 }

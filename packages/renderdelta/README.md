@@ -53,7 +53,8 @@ Remotion executes project code with your user permissions, so explicitly pass
   --browser /path/to/Chrome` asks Remotion for the selected compositions’ default
   dimensions, fps and frame counts. It creates a conservative global-scope
   manifest without overwriting an existing one. Composition order and independence
-  are user declarations, not inferred. No arbitrary timeline decomposition yet.
+  are user declarations, not inferred. The optional `--modules` mapping enables
+  the experimental static dependency scope below. No arbitrary timeline decomposition yet.
 - `plan` reports prospective per-scene cache hits without rendering.
 - `render` creates a silent MP4 with a content-addressed cache in your OS
   cache directory (or `--cache` outside the project).
@@ -74,12 +75,45 @@ Remotion executes project code with your user permissions, so explicitly pass
 
 For Remotion, the manifest explicitly names the independent composition IDs,
 integer frame counts, props, dependency roots and shared files. Default
-`scope: "global"` treats every file in declared roots as shared; use
-`"declared"` only when each scene has a correct, complete list of its local
-files and all consuming scenes name shared assets. New non-scoped files in
-the roots invalidate all scenes. Always list other inputs (including config,
-assets, fonts, and any source outside those roots) in `globalDeps` or expand
-the roots. The conventional src/ and public/ roots and package and lock files are global automatically. Browser binary,
+`scope: "global"` treats every file in declared roots as shared. It is the
+conservative supported path for general trusted projects.
+
+### Experimental static dependency scope
+
+For narrowly structured independent compositions, provide an explicit binding
+between each composition ID and source module. Never infer the module from its
+name alone:
+
+```sh
+renderdelta init --remotion --entry src/auto/index.tsx --scenes A,B,C --modules A=src/auto/A.tsx,B=src/auto/B.tsx,C=src/auto/C.tsx --trust-project
+```
+
+The manifest gets `scope: "auto"` and a project-relative `module` per scene.
+This opt-in checks a static root containing directly imported, statically
+registered Composition elements; follows supported local imports recursively;
+and scopes only files exclusive to one scene. All shared, unspecified, asset,
+config and lock files stay global. An edited scene or an exclusive transitive
+helper can then reuse the other scenes. `plan` and build reports include
+`dependencyScope` and `scopeReason`.
+
+This is intentionally a **narrow experimental subset**, not arbitrary JavaScript
+or webpack dependency analysis. Currently checked against Remotion bundler
+4.0.550's default resolution, with the trusted project's installed Babel parser
+7.x. No packages are downloaded by RenderDelta, and the CLI still has no runtime
+npm dependencies. Top-level effects, computed/dynamic imports, unknown package
+imports, external URLs, custom resolution, ambiguous filenames, unsupported
+entry patterns, or unavailable/unverified parser/renderer fall back to global
+scope and render all affected Remotion scenes fresh **without durable cache
+reuse**. Watch refuses unverified automatic scope because it cannot guarantee
+detection of unknown input changes. This is stricter than explicitly choosing
+global mode. The existing `scope: "declared"` now validates exclusive
+dependencies against the same opt-in module graph and rejects missing declared
+dependencies. Legacy declarations without verified mappings render fresh rather
+than guessing. See [the integration fixture](../../examples/remotion/README.md).
+
+Always list other inputs (including config, assets, fonts, and any source
+outside the roots) in `globalDeps` or expand the roots. Conventional src/ and
+public/ roots and package and lock files are global automatically. Browser binary,
 version, renderer identity, FFmpeg, platform and engine files enter the key.
 The lockfile is not proof that a modified node_modules or system font set is
 identical; keep the installation and system environment stable or rebuild.
@@ -95,7 +129,7 @@ are rejected rather than relabelled. Convert other source color spaces in a
 color-managed workflow before use. Renderer input is still restricted to the
 silent, same-size, same-frame-rate contract.
 
-**Trust boundary:** we do not discover arbitrary imports, external data, time,
+**Trust boundary:** the checked static graph does not prove arbitrary runtime isolation or determinism. We do not discover arbitrary imports, external data, time,
 randomness, system fonts, network dependencies, or cross-scene composition
 behavior. Prefer vendored local assets/fonts and seeded frame-based inputs; include
 their bytes and any configuration in the declared dependency roots. If an

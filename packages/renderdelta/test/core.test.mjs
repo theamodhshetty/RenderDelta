@@ -16,7 +16,7 @@ function run(root,args,ok=true) {
   else assert.notEqual(r.status,0,r.stdout);
   return ok?JSON.parse(r.stdout):r.stderr;
 }
-test('scope: declared per-scene files; new source and shared dependency rebuild every scene',()=>{
+test('scope: unverified legacy declarations fail closed; global dependency updates invalidate',()=>{
   const root=make();
   try{
     fs.mkdirSync(path.join(root,'src'));fs.mkdirSync(path.join(root,'public'));
@@ -25,9 +25,10 @@ test('scope: declared per-scene files; new source and shared dependency rebuild 
     const tool={renderer:'test'};
     const first=plan(doc,root,tool),prev=Object.fromEntries(first.map(s=>[s.id,s]));
     fs.writeFileSync(path.join(root,'src/one.tsx'),'edit');
-    assert.deepEqual(plan(doc,root,tool,prev).map(s=>s.reason),['scene-changed','unchanged']);
+    assert.ok(plan(doc,root,tool,prev).every(s=>s.reason==='volatile-inputs'&&s.cache==='never'));
     fs.writeFileSync(path.join(root,'src/shared.ts'),'edit');
-    assert.deepEqual(plan(doc,root,tool,prev).map(s=>s.reason),['global-dependencies-changed','global-dependencies-changed']);
+    assert.ok(plan(doc,root,tool,prev).every(s=>s.reason==='volatile-inputs'));
+    doc.remotion.scope='global';
     const previous=Object.fromEntries(plan(doc,root,tool).map(s=>[s.id,s]));
     fs.writeFileSync(path.join(root,'src/new.ts'),'new');
     assert.ok(plan(doc,root,tool,previous).every(s=>s.reason==='global-dependencies-changed'));

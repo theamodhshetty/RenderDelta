@@ -17,7 +17,7 @@ const help=`RenderDelta 0.2.0-alpha.0 · experimental local scene builder
   renderdelta doctor [--manifest renderdelta.json] [--browser PATH] [--trust-project]
   renderdelta init --from scenes.json [--manifest renderdelta.json]
   renderdelta init --demo [--manifest renderdelta.json]
-  renderdelta init --remotion --entry src/index.tsx --scenes Intro,Diagram,Outro --trust-project --browser PATH
+  renderdelta init --remotion --entry src/index.tsx --scenes Intro,Diagram,Outro [--modules Intro=src/Intro.tsx,Diagram=src/Diagram.tsx,Outro=src/Outro.tsx] --trust-project --browser PATH
   renderdelta plan [--manifest renderdelta.json] [--cache DIRECTORY] [--output FILE]
   renderdelta render [--manifest renderdelta.json] [--cache DIRECTORY] [--output FILE] [--verify]
   renderdelta verify [same options as render]
@@ -30,7 +30,7 @@ Cache is outside the project by default. No shell commands in manifests.
 The prototype requires trusted independent scenes, silent video, integer fps, and explicit
 dependencies. --verify separately renders the same edit cleanly and checks every decoded frame.
 `;
-const opts={directory:{type:'string'},video:{type:'string'},'audio-plan':{type:'string'},remotion:{type:'boolean'},entry:{type:'string',default:'src/index.tsx'},scenes:{type:'string'},interval:{type:'string',default:'1500'},'max-builds':{type:'string'},before:{type:'string'},after:{type:'string'},sheet:{type:'string'},manifest:{type:'string',default:'renderdelta.json'},from:{type:'string'},demo:{type:'boolean'},cache:{type:'string'},output:{type:'string'},browser:{type:'string',default:process.env.RENDERDELTA_BROWSER},'trust-project':{type:'boolean'},force:{type:'boolean'},verify:{type:'boolean'},help:{type:'boolean'},version:{type:'boolean'}};
+const opts={directory:{type:'string'},video:{type:'string'},'audio-plan':{type:'string'},remotion:{type:'boolean'},entry:{type:'string',default:'src/index.tsx'},scenes:{type:'string'},modules:{type:'string'},interval:{type:'string',default:'1500'},'max-builds':{type:'string'},before:{type:'string'},after:{type:'string'},sheet:{type:'string'},manifest:{type:'string',default:'renderdelta.json'},from:{type:'string'},demo:{type:'boolean'},cache:{type:'string'},output:{type:'string'},browser:{type:'string',default:process.env.RENDERDELTA_BROWSER},'trust-project':{type:'boolean'},force:{type:'boolean'},verify:{type:'boolean'},help:{type:'boolean'},version:{type:'boolean'}};
 try{
   const {positionals,values}=parseArgs({options:opts,allowPositionals:true});
   const cmd=positionals[0];
@@ -40,10 +40,11 @@ try{
   else if(values.help||!cmd)console.log(help);
   else if(cmd==='demo')console.log(JSON.stringify(await demo({directory:values.directory}),null,2));
   else if(cmd==='init'){
+    requireThat(!values.modules||values.remotion,'--modules is only valid for init --remotion');
     requireThat([values.demo,values.from,values.remotion].filter(Boolean).length===1,'choose exactly one: --demo, --from scenes.json, or --remotion');
     const target=path.resolve(values.manifest),root=fs.realpathSync(path.dirname(target));
     requireThat(!fs.existsSync(target),'EEXIST: manifest already exists; refusing to overwrite');
-    const doc=values.remotion?await generateManifest({root,entry:values.entry,ids:values.scenes?.split(',').map(s=>s.trim()),browser:values.browser,trust:values['trust-project']}):values.demo?demoManifest():JSON.parse(fs.readFileSync(path.resolve(values.from),'utf8'));
+    const doc=values.remotion?await generateManifest({root,entry:values.entry,ids:values.scenes?.split(',').map(s=>s.trim()),moduleSpec:values.modules,browser:values.browser,trust:values['trust-project']}):values.demo?demoManifest():JSON.parse(fs.readFileSync(path.resolve(values.from),'utf8'));
     validate(doc,root);
     fs.writeFileSync(target,JSON.stringify(doc,null,2)+'\n',{flag:'wx'});
     console.log(JSON.stringify({manifest:target,scenes:doc.scenes.length}));

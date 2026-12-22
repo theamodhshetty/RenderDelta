@@ -36,3 +36,14 @@ after an explicit prop edit, 2 reused scenes, and exact equality across all 72
 decoded frames against a fresh render. It also checks unchanged scenes and
 that the edited scene actually differs. Actual passing runner results are
 required before reporting an integration result.
+
+
+## Experimental automatic dependency integration
+
+`npm test` also runs a separate three-composition fixture at `src/auto/index.tsx`.
+The test initializes with explicit `--modules A=src/auto/A.tsx,B=src/auto/B.tsx,C=src/auto/C.tsx`, verifies an edit to B and its transitive helper each rebuild
+only B (exactly 72 matching decoded frames), verifies a shared theme change rebuilds
+all three, checks that a missing declared dependency preserves the last output,
+and confirms top-level side effects cause full fresh rendering without cache
+hits. Test-only fixture edits are restored in `finally`. The source graph accepts
+only the narrow static shape described in the CLI README.
