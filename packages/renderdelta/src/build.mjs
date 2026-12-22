@@ -27,7 +27,7 @@ export function context({manifest,browser,trust=false}){
   requireThat(!doc.remotion||trust,'Remotion executes project code; pass --trust-project only for projects you trust');
   const ffmpeg=findExe('ffmpeg'),probe=findExe('ffprobe');
   const info=doc.remotion?identify(root,browser):null;
-  const self=['plan.mjs','media.mjs','remotion.mjs','build.mjs'].map(n=>shaFile(fileURLToPath(new URL(n,import.meta.url))));
+  const self=['plan.mjs','dependencies.mjs','media.mjs','remotion.mjs','build.mjs'].map(n=>shaFile(fileURLToPath(new URL(n,import.meta.url))));
   const tool={platform:process.platform,architecture:process.arch,node:process.version,engine:self,ffmpeg:command(ffmpeg,['-version']),ffprobe:command(probe,['-version']),ffmpegHash:shaFile(ffmpeg),ffprobeHash:shaFile(probe),...(info?{remotion:info.identity}:{})};
   return {root,source,doc,ffmpeg,probe,info,tool,sourceHash:shaFile(source)};
 }
@@ -78,7 +78,7 @@ async function buildLocked(c,cache,out,force=false){
       }
       const sig=signature(c.probe,file,v,s.frames);requireThat(common===null||common===sig,'incompatible encoded chunks: '+s.id);common=sig;
       files.push(file);
-      stats.push({id:s.id,frames:s.frames,key:s.key,status:s.hit?'hit':'rendered',reason:s.hit?(s.reason==='unchanged'?'cache-hit':'content-hit'):(s.reason==='unchanged'?'cache-missing-or-invalid':s.reason),seconds:seconds(t)});
+      stats.push({id:s.id,frames:s.frames,key:s.key,status:s.hit?'hit':'rendered',dependencyScope:s.dependencyScope,scopeReason:s.scopeReason,reason:s.hit?(s.reason==='unchanged'?'cache-hit':'content-hit'):(s.reason==='unchanged'?'cache-missing-or-invalid':s.reason),seconds:seconds(t)});
     }
     const t=performance.now(),list=path.join(cache,'.concat-'+randomUUID()+'.txt');
     try{assemble(c.ffmpeg,c.probe,files,list,out,v,scenes.reduce((n,s)=>n+s.frames,0));}
@@ -93,7 +93,7 @@ export function dryPlan(options){
   requireThat(!within(c.root,requested),'cache must be outside project');
   const cache=dir(requested),out=outPath(options.output);
   checkTarget(c,cache,out);
-  return {cache,output:out,scenes:planned(c,cache,options.force).map(({id,frames,key,reason,hit})=>({id,frames,key,reason,hit}))};
+  return {cache,output:out,scenes:planned(c,cache,options.force).map(({id,frames,key,reason,hit,dependencyScope,scopeReason})=>({id,frames,key,reason,hit,dependencyScope,scopeReason}))};
 }
 export async function build(options){
   const wall=performance.now();

@@ -5,9 +5,27 @@
   "description": "Local-first incremental builds for trusted isolated video scenes",
   "type": "module",
   "license": "MIT",
-  "engines": {"node": ">=22"},
-  "bin": {"renderdelta": "./bin/renderdelta.mjs"},
-  "files": ["bin", "src", "README.md", "LICENSE"],
-  "scripts": {"test": "node --test test/*.test.mjs"},
-  "repository": {"type":"git","url":"https://github.com/theamodhshetty/RenderDelta.git","directory":"packages/renderdelta"}
+  "engines": {
+    "node": ">=22"
+  },
+  "bin": {
+    "renderdelta": "./bin/renderdelta.mjs"
+  },
+  "files": [
+    "bin",
+    "src",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/theamodhshetty/RenderDelta.git",
+    "directory": "packages/renderdelta"
+  },
+  "devDependencies": {
+    "@babel/parser": "7.24.1"
+  }
 }

@@ -1,6 +1,7 @@
 import {createHash} from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import {analyzeScoped} from './dependencies.mjs';
 
 export const hash = value => createHash('sha256').update(value).digest('hex');
 export function stable(value) {
@@ -52,20 +53,21 @@ export function validate(doc,root) {
   requireThat(Array.isArray(doc.scenes)&&doc.scenes.length>0&&doc.scenes.length<=1000,'scenes must contain 1–1000 entries');
   const ids=new Set();
   for(const s of doc.scenes){
-    keys(s,['id','frames','kind','color','composition','props','deps','cache'],['id','frames','kind']);
+    keys(s,['id','frames','kind','color','composition','props','deps','cache','module'],['id','frames','kind']);
     requireThat(str(s.id)&&/^[a-zA-Z0-9_-]+$/.test(s.id)&&!ids.has(s.id)&&int(s.frames,1,216000),'invalid or duplicate scene: '+s.id);ids.add(s.id);
     requireThat(!own(s,'cache')||s.cache==='never','cache must be omitted or "never"');
     if(s.kind==='color'){keys(s,['id','frames','kind','color','cache'],['id','frames','kind','color']);requireThat(/^[a-fA-F0-9]{6}$/.test(s.color),'invalid color');}
     else if(s.kind==='remotion'){
-      keys(s,['id','frames','kind','composition','props','deps','cache'],['id','frames','kind','composition','props','deps']);
+      keys(s,['id','frames','kind','composition','props','deps','cache','module'],['id','frames','kind','composition','props','deps']);
       requireThat(str(s.composition)&&/^[a-zA-Z0-9_-]+$/.test(s.composition)&&obj(s.props)&&strings(s.deps),'invalid Remotion scene: '+s.id);
       for(const p of s.deps)local(root,p);
+      if(own(s,'module'))local(root,s.module);
       requireThat(doc.remotion,'Remotion settings required');
     }else throw Error('unsupported scene kind: '+s.kind);
   }
   if(doc.remotion){
     const r=doc.remotion; keys(r,['entry','roots','globalDeps','scope'],['entry','roots','globalDeps','scope']);
-    requireThat(str(r.entry)&&strings(r.roots)&&r.roots.length>0&&strings(r.globalDeps)&&['global','declared'].includes(r.scope),'invalid Remotion settings');
+    requireThat(str(r.entry)&&strings(r.roots)&&r.roots.length>0&&strings(r.globalDeps)&&['global','declared','auto'].includes(r.scope),'invalid Remotion settings');
     local(root,r.entry);for(const p of r.roots)local(root,p,'dir');for(const p of r.globalDeps)local(root,p);
     local(root,'package.json');local(root,'package-lock.json');
     requireThat(r.roots.some(p=>within(path.join(root,p),path.join(root,r.entry))),'Remotion entry must be within a dependency root');
@@ -76,22 +78,27 @@ const dig=obj=>hash(stable(obj));
 const fileHashes=(root,files)=>Object.fromEntries([...new Set(files)].sort().map(n=>[n,shaFile(local(root,n))]));
 export function plan(doc,root,tool,prior={},force=false) {
   validate(doc,root);
-  let globals={};
+  let globals={},analysis={scope:'global',deps:{},reason:'conservative global scope'};
   if(doc.remotion){
     const r=doc.remotion;
-    // Anything not expressly declared scene-specific is global. The caller
-    // MUST verify the declared contract; we do not infer a JS import graph.
-    const scoped=new Set(r.scope==='declared'?doc.scenes.flatMap(s=>s.deps??[]):[]);
     const known=['package.json','package-lock.json','remotion.config.ts','remotion.config.js','remotion.config.mjs','remotion.config.cjs','tsconfig.json','babel.config.js','vite.config.ts'].filter(p=>fs.existsSync(path.join(root,p)));
     const roots=[...new Set([...r.roots,...['src','public'].filter(p=>fs.existsSync(path.join(root,p)))])];
     const all=roots.flatMap(n=>walk(root,n));
+    if(r.scope!=='global')analysis=analyzeScoped(root,doc,all);
+    // Keep unknown and shared files global. User-declared deps can add inputs but
+    // may never remove files from the verified closure or global fingerprint.
+    if(analysis.scope==='declared')for(const scene of doc.scenes){
+      for(const p of analysis.deps[scene.id]??[])requireThat((scene.deps??[]).includes(p),'undeclared dependency for '+scene.id+': '+p);
+    }
+    const scoped=new Set(Object.values(analysis.deps).flat());
     globals=fileHashes(root,[...all.filter(p=>!scoped.has(p)),r.entry,...r.globalDeps,...known]);
   }
-  const globalKey=dig({schema:1,video:doc.video,remotion:doc.remotion??null,tool,globals});
+  const globalKey=dig({schema:1,video:doc.video,remotion:doc.remotion??null,tool,globals,dependencyScope:analysis.scope,parserVersion:analysis.parserVersion??null});
   return doc.scenes.map(s=>{
-    const sceneKey=dig({scene:s,deps:fileHashes(root,s.deps??[])});
+    const sceneKey=dig({scene:s,deps:fileHashes(root,[...(s.deps??[]),...(analysis.deps[s.id]??[])])});
     const key=dig({globalKey,sceneKey});
     const old=Object.hasOwn(prior,s.id)?prior[s.id]:undefined;
-    return {...s,key,sceneKey,globalKey,reason:s.cache==='never'?'volatile-inputs':force?'forced':!old?'new-scene':old.globalKey!==globalKey?'global-dependencies-changed':old.sceneKey!==sceneKey?'scene-changed':'unchanged'};
+    const fallback=s.kind==='remotion'&&doc.remotion?.scope!=='global'&&analysis.scope==='global';
+    return {...s,...(fallback?{cache:'never'}:{}),key,sceneKey,globalKey,dependencyScope:analysis.scope,scopeReason:analysis.reason,reason:s.cache==='never'||fallback?'volatile-inputs':force?'forced':!old?'new-scene':old.globalKey!==globalKey?'global-dependencies-changed':old.sceneKey!==sceneKey?'scene-changed':'unchanged'};
   });
 }

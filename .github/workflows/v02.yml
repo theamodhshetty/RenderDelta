@@ -60,6 +60,7 @@ jobs:
           elif [ "${{ matrix.ffmpeg }}" = 'ffmpeg' ]; then
             ffmpeg -version | grep -E '^ffmpeg version (9|[1-9][0-9]+)[.]'
           fi
+          npm ci --ignore-scripts
           npm test
           npm pack --dry-run
   remotion:
