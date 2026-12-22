@@ -1,0 +1,105 @@
+name: RenderDelta v0.2 alpha
+on:
+  pull_request:
+    paths:
+      - "packages/renderdelta/**"
+      - "examples/remotion/**"
+      - ".github/workflows/v02.yml"
+  push:
+    branches:
+      - main
+    paths:
+      - "packages/renderdelta/**"
+      - "examples/remotion/**"
+      - ".github/workflows/v02.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  cli:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            ffmpeg: system
+          - os: macos-latest
+            ffmpeg: ffmpeg@7
+          - os: macos-latest
+            ffmpeg: ffmpeg
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: "22"
+      - name: Install FFmpeg if missing (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          if ! command -v ffmpeg >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y ffmpeg
+          fi
+      - name: Install selected FFmpeg (macOS)
+        if: runner.os == 'macOS'
+        env:
+          FFMPEG_FORMULA: ${{ matrix.ffmpeg }}
+        run: |
+          brew install "$FFMPEG_FORMULA"
+          echo "$(brew --prefix "$FFMPEG_FORMULA")/bin" >> "$GITHUB_PATH"
+      - name: Test CLI and pack locally
+        working-directory: packages/renderdelta
+        run: |
+          ffmpeg -version
+          ffprobe -version
+          if [ "${{ matrix.ffmpeg }}" = 'ffmpeg@7' ]; then
+            ffmpeg -version | grep -E '^ffmpeg version 7[.]'
+          elif [ "${{ matrix.ffmpeg }}" = 'ffmpeg' ]; then
+            ffmpeg -version | grep -E '^ffmpeg version (9|[1-9][0-9]+)[.]'
+          fi
+          npm test
+          npm pack --dry-run
+  remotion:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: "22"
+      - name: FFmpeg and Chrome (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          if ! command -v ffmpeg >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y ffmpeg
+          fi
+          command -v google-chrome
+          echo "RENDERDELTA_BROWSER=$(command -v google-chrome)" >> "$GITHUB_ENV"
+      - name: FFmpeg and Chrome (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          brew install ffmpeg
+          echo "$(brew --prefix ffmpeg)/bin" >> "$GITHUB_PATH"
+          test -x "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+          echo "RENDERDELTA_BROWSER=/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" >> "$GITHUB_ENV"
+      - name: Install pinned Remotion packages
+        working-directory: examples/remotion
+        run: |
+          npm ci --omit=dev
+          npm audit --omit=dev --audit-level=high
+      - name: Render actual Remotion project and verify
+        working-directory: examples/remotion
+        run: |
+          ffmpeg -version
+          ffprobe -version
+          npm test

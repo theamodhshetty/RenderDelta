@@ -9,7 +9,7 @@
 <p align="center">
   <a href="#watch-the-demo"><strong>Watch the demo</strong></a> ·
   <a href="#try-with-a-coding-agent">Try with your coding agent</a> ·
-  <a href="#run-the-demo">Run the demo</a> ·
+  <a href="#run-the-v02-alpha-demo">Run the demo</a> ·
   <a href="docs/ARCHITECTURE.md">Architecture</a> ·
   <a href="CONTRIBUTING.md">Contribute</a>
 </p>
@@ -35,17 +35,33 @@ https://github.com/user-attachments/assets/cb122716-164d-49e4-aed5-1afe9a59bc54
 
 **50 seconds, real build logs.** See the one-scene edit, cache reuse, decoded-frame verification and agent setup. [Read the measured benchmark and its limits](docs/LAUNCH-FILM-BENCHMARK.md).
 
+> **v0.2 alpha (under review):** a source-installable Node CLI, explicit-scene Remotion adapter, optional clean-render verification, watch mode, changed-scene contact sheets and separate audio mixing. The original Python/FFmpeg prototype remains available. All four Linux/macOS CI jobs passed at the tested alpha commit; the project remains experimental. Automatic dependency discovery, advanced audio mixing, transitions and npm publication remain future work.
+
 ## Try with a coding agent
 
-**Copy the prompt below into Claude Code, Codex, Cursor, or any coding agent with a terminal.** No RenderDelta account, API key or hosted rendering service required.
+Copy this single prompt into Codex, Claude Code, Cursor, or any coding agent with local filesystem and terminal access:
 
 ```text
-Run the RenderDelta demo from https://github.com/theamodhshetty/RenderDelta in a fresh clone. Follow AGENTS.md, test it before editing, then change one scene and compare cached vs clean output. Show me timings and frame equality. Leave my existing projects untouched.
+Read https://github.com/theamodhshetty/RenderDelta/tree/dev/v02-cli-remotion and its packages/renderdelta/README.md. Check Node and FFmpeg, then run the alpha CLI's demo command in a new folder. Open the generated review.svg and report cache hits, measured timings and decoded-frame equality. Do not modify my existing projects.
 ```
 
-> **Early prototype:** the runnable main branch uses Python and FFmpeg, with independent silent video scenes and an explicit external-renderer adapter. The experimental Node/Remotion v0.2 alpha is in [draft PR #4](https://github.com/theamodhshetty/RenderDelta/pull/4); it is not an npm release.
+The agent can inspect the source, check prerequisites, run the demo and explain the result. No account or service is involved. The alpha is installable from a clone but is not published to npm.
 
-## Run the demo
+## Run the v0.2 alpha demo
+
+Requires Node 22+, FFmpeg with libx264, and ffprobe. No Python or npm registry dependency is required for the built-in demo.
+
+```bash
+git clone -b dev/v02-cli-remotion https://github.com/theamodhshetty/RenderDelta.git
+cd RenderDelta
+node packages/renderdelta/bin/renderdelta.mjs demo
+```
+
+One command performs a cold render, warm render, one-scene edit, independent clean verification and before/after visual review. Its JSON output links to two MP4s, a review SVG and a saved report in an isolated temporary directory. Nothing in your existing project is changed. Use `demo --directory ./rd-demo` to retain the artifacts in a new folder of your choice (existing folders are rejected).
+
+This synthetic smoke test is intentionally tiny; it establishes correctness and first-run usability, not real-world speed. Read the [CLI guide](packages/renderdelta/README.md) and [pinned Remotion fixture](examples/remotion/README.md) for an actual Remotion integration.
+
+## Run the demo (original Python prototype)
 
 Requires Python 3.10+, FFmpeg with libx264, and ffprobe on PATH.
 
@@ -78,7 +94,13 @@ One observed 9-second synthetic run (three scenes, 640×360, 24 fps) on Linux, P
 
 **2.20× faster** for one changed scene compared with the same edited project rendered cleanly. **All 216 decoded frames matched exactly.** Three integration tests passed. A second run measured 2.04× on the same synthetic edit; see the [two-run benchmark](docs/PROTOTYPE-BENCHMARK.md).
 
-This is one small synthetic measurement, not a forecast for arbitrary projects or a real Remotion benchmark. Reproduce it using the [published test source](experiments/ffmpeg-poc/test_render.py) and [test log](experiments/ffmpeg-poc/tests.log).
+This is one small synthetic measurement, not a forecast for arbitrary projects.
+
+The original prototype also powered a real 82.3-second, nine-scene Remotion launch film on an Apple M3 Pro via its trusted external adapter. A single-scene edit rebuilt one scene in 15.053 s; a clean render of the same edit took 100.247 s (6.66×). All 2,469 decoded video frames matched the separate clean render before a subsequent graphic edit. See [measurement scope](docs/REMOTION-LAUNCH-BENCHMARK.md). This is evidence from the earlier Python prototype, **not a benchmark of the new Node adapter**. Reproduce it using the [published test source](experiments/ffmpeg-poc/test_render.py) and [test log](experiments/ffmpeg-poc/tests.log).
+
+### Direct v0.2 Remotion fixture
+
+The second alpha commit passed its actual Remotion cold/warm/one-edit/clean test on Linux and macOS GitHub runners. The tiny 320×240 fixture reused two of three scenes and matched all 72 decoded frames on both. See [measured results and limitations](docs/V02-MEASUREMENTS.md). At commit `1727b7c`, both CLI and Remotion integration tests also passed on Linux and macOS; [test run](https://github.com/theamodhshetty/RenderDelta/actions/runs/50783343534).
 
 ## Why incremental video builds?
 
@@ -98,11 +120,11 @@ The other half of the problem is trust. An unproven dependency should trigger a 
 
 | Working prototype | In development |
 |---|---|
-| Independent silent scenes | Native Remotion adapter |
+| Independent silent scenes; direct Remotion adapter tested on a small fixture | Arbitrary timeline decomposition |
 | Content-addressed dependency cache | Enforced/discovered dependency scope |
-| Compatible H.264 segment assembly | Separate audio and validated transitions |
-| Clean-vs-incremental decoded-frame tests | Changed-scene visual feedback |
-| Local CLI and runnable fixtures | Pinned npm installation and multi-platform validation |
+| Compatible SDR H.264 segment assembly; separate local audio mix | Advanced mix and validated transitions |
+| Clean-vs-incremental decoded-frame tests; changed-scene contact sheets | Expanded visual QA |
+| Source-installable Node CLI, watch mode and runnable fixtures | Package publication and broad production testing |
 
 [Read the architecture and benchmark gates →](docs/ARCHITECTURE.md)
 

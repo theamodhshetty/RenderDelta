@@ -12,3 +12,6 @@ __pycache__/
 .env
 .env.*
 !.env.example
+
+renderdelta-out/
+.integration-*.json
