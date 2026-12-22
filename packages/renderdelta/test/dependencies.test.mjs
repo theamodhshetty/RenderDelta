@@ -68,3 +68,12 @@ test('parser absence is fail-closed and does not load a parent parser',()=>withP
 test('unverified Remotion resolver versions fail closed',()=>withProject(({put,initial,result})=>{
   const old=initial();put('node_modules/@remotion/bundler/package.json','{"version":"4.0.551"}');assert.ok(result(old).every(s=>s.changed&&s.scope==='global'));
 }));
+
+
+test('canonical project containment works through a symlinked root path',()=>withProject(({root,doc,tool})=>{
+  const top=fs.mkdtempSync(path.join(os.tmpdir(),'rd-root-alias-'));
+  try{
+    const alias=path.join(top,'project');fs.symlinkSync(root,alias,'dir');
+    assert.ok(plan(doc,alias,tool).every(s=>s.dependencyScope==='auto'));
+  }finally{fs.rmSync(top,{recursive:true,force:true});}
+}));

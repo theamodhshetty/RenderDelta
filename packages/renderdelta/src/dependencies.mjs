@@ -134,7 +134,8 @@ export function analyzeScoped(root,doc,all){
     // Use the trusted project's installed parser; no runtime npm dependency or
     // implicit install. If unavailable, analysis is not possible.
     const parserPackage=fs.realpathSync(req.resolve('@babel/parser/package.json'));
-    const parserRelative=path.relative(root,parserPackage);
+    // Canonicalize both paths: macOS /var and /tmp are system symlinks.
+    const parserRelative=path.relative(fs.realpathSync(root),parserPackage);
     expect(!path.isAbsolute(parserRelative)&&!parserRelative.startsWith('..'+path.sep),'parser is not installed inside project');
     const parser=req('@babel/parser');
     const parserVersion=req('@babel/parser/package.json').version;
