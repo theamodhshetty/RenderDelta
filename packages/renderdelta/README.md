@@ -86,6 +86,15 @@ identical; keep the installation and system environment stable or rebuild.
 
 The adapter uses the Remotion programmatic API with fixed render settings; custom CLI config overrides, plugins, webpack customizations, and cross-composition behaviors are not imported. Projects relying on them must not use this adapter unchanged.
 
+**Color contract:** the alpha emits limited-range SDR BT.709 YUV420p/H.264.
+Known BT.601 and BT.709 matrices are converted to BT.709; FFmpeg normalizes
+range. Legacy untagged YUV is treated as BT.601 matrix with BT.709 primaries
+and transfer (an assumption, not detection of the original color space).
+Explicit non-BT.709 primaries or transfer, unsupported matrices and HDR input
+are rejected rather than relabelled. Convert other source color spaces in a
+color-managed workflow before use. Renderer input is still restricted to the
+silent, same-size, same-frame-rate contract.
+
 **Trust boundary:** we do not discover arbitrary imports, external data, time,
 randomness, system fonts, network dependencies, or cross-scene composition
 behavior. Prefer vendored local assets/fonts and seeded frame-based inputs; include

@@ -101,6 +101,36 @@ test('full-range H.264 input is normalized to limited-range yuv420p',()=>{
   }finally{fs.rmSync(root,{recursive:true,force:true});}
 });
 
+test('explicit non-BT.709 input primaries or transfer are rejected, not relabelled',()=>{
+  const root=make();
+  try{
+    const f=findExe('ffmpeg'),p=findExe('ffprobe'),raw=path.join(root,'bt601.mp4'),out=path.join(root,'normalized.mp4');
+    const v={width:320,height:240,fps:12};
+    command(f,['-v','error','-f','lavfi','-i','color=c=red:s=320x240:r=12','-frames:v','24','-vf','setparams=range=tv:color_primaries=smpte170m:color_trc=smpte170m:colorspace=smpte170m','-c:v','libx264',raw]);
+    assert.equal(streams(p,raw)[0].color_primaries,'smpte170m');
+    assert.throws(()=>normalize(f,p,raw,out,v,{frames:24}),/non-BT\.709 (primaries|transfer)/);
+    assert.equal(fs.existsSync(out),false);
+  }finally{fs.rmSync(root,{recursive:true,force:true});}
+});
+test('BT.601 matrix with BT.709 primaries and transfer converts sample values to BT.709',()=>{
+  const root=make();
+  try{
+    const f=findExe('ffmpeg'),p=findExe('ffprobe'),raw=path.join(root,'matrix601.mp4'),out=path.join(root,'normalized.mp4');
+    const v={width:320,height:240,fps:12};
+    command(f,['-v','error','-f','lavfi','-i','color=c=red:s=320x240:r=12','-frames:v','24','-vf','setparams=range=tv:color_primaries=bt709:color_trc=bt709:colorspace=smpte170m','-c:v','libx264',raw]);
+    const readSamples=file=>{
+      const r=spawnSync(f,['-v','error','-i',file,'-frames:v','1','-pix_fmt','yuv420p','-f','rawvideo','-']);
+      assert.equal(r.status,0,r.stderr.toString());
+      const pixels=v.width*v.height;
+      return [r.stdout[0],r.stdout[pixels],r.stdout[pixels+pixels/4]];
+    };
+    const input=readSamples(raw);assert.ok(Math.abs(input[0]-81)<=3);
+    normalize(f,p,raw,out,v,{frames:24});
+    const output=readSamples(out);
+    for(const [actual,expected] of output.map((x,i)=>[x,[63,102,240][i]]))assert.ok(Math.abs(actual-expected)<=4,`expected ${expected}, received ${actual}`);
+    signature(p,out,v,24,true);
+  }finally{fs.rmSync(root,{recursive:true,force:true});}
+});
 test('watch builds only after a declared input edit and emits two machine-readable reports', {timeout:30000}, async()=>{
   const top=make(),root=path.join(top,'project');fs.mkdirSync(root);
   const out=path.join(root,'video.mp4'),manifest=path.join(root,'renderdelta.json');
