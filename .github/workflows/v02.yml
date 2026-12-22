@@ -20,7 +20,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        include:
+          - os: ubuntu-latest
+            ffmpeg: system
+          - os: macos-latest
+            ffmpeg: ffmpeg@7
+          - os: macos-latest
+            ffmpeg: ffmpeg
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
@@ -37,13 +43,23 @@ jobs:
             sudo apt-get update
             sudo apt-get install -y ffmpeg
           fi
-      - name: Install FFmpeg if missing (macOS)
+      - name: Install selected FFmpeg (macOS)
         if: runner.os == 'macOS'
+        env:
+          FFMPEG_FORMULA: ${{ matrix.ffmpeg }}
         run: |
-          if ! command -v ffmpeg >/dev/null; then brew install ffmpeg; fi
+          brew install "$FFMPEG_FORMULA"
+          echo "$(brew --prefix "$FFMPEG_FORMULA")/bin" >> "$GITHUB_PATH"
       - name: Test CLI and pack locally
         working-directory: packages/renderdelta
         run: |
+          ffmpeg -version
+          ffprobe -version
+          if [ "${{ matrix.ffmpeg }}" = 'ffmpeg@7' ]; then
+            ffmpeg -version | grep -E '^ffmpeg version 7[.]'
+          elif [ "${{ matrix.ffmpeg }}" = 'ffmpeg' ]; then
+            ffmpeg -version | grep -E '^ffmpeg version (9|[1-9][0-9]+)[.]'
+          fi
           npm test
           npm pack --dry-run
   remotion:
@@ -72,7 +88,8 @@ jobs:
       - name: FFmpeg and Chrome (macOS)
         if: runner.os == 'macOS'
         run: |
-          if ! command -v ffmpeg >/dev/null; then brew install ffmpeg; fi
+          brew install ffmpeg
+          echo "$(brew --prefix ffmpeg)/bin" >> "$GITHUB_PATH"
           test -x "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
           echo "RENDERDELTA_BROWSER=/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" >> "$GITHUB_ENV"
       - name: Install pinned Remotion packages
@@ -82,4 +99,7 @@ jobs:
           npm audit --omit=dev --audit-level=high
       - name: Render actual Remotion project and verify
         working-directory: examples/remotion
-        run: npm test
+        run: |
+          ffmpeg -version
+          ffprobe -version
+          npm test
