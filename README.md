@@ -42,7 +42,7 @@ https://github.com/user-attachments/assets/cb122716-164d-49e4-aed5-1afe9a59bc54
 Copy this single prompt into Codex, Claude Code, Cursor, or any coding agent with local filesystem and terminal access:
 
 ```text
-Read https://github.com/theamodhshetty/RenderDelta/tree/dev/v02-cli-remotion and its packages/renderdelta/README.md. Check Node and FFmpeg; run the local alpha demo in a new folder, edit one scene, run verify, and show the cache hits and decoded-frame comparison. Do not modify my existing projects.
+Read https://github.com/theamodhshetty/RenderDelta/tree/dev/v02-cli-remotion and its packages/renderdelta/README.md. Check Node and FFmpeg, then run the alpha CLI's demo command in a new folder. Open the generated review.svg and report cache hits, measured timings and decoded-frame equality. Do not modify my existing projects.
 ```
 
 The agent can inspect the source, check prerequisites, run the demo and explain the result. No account or service is involved. The alpha is installable from a clone but is not published to npm.
@@ -54,16 +54,12 @@ Requires Node 22+, FFmpeg with libx264, and ffprobe. No Python or npm registry d
 ```bash
 git clone -b dev/v02-cli-remotion https://github.com/theamodhshetty/RenderDelta.git
 cd RenderDelta
-npm install -g ./packages/renderdelta
-mkdir -p ../rd-demo && cd ../rd-demo
-renderdelta init --demo
-renderdelta render
-renderdelta render
-# Change a color in renderdelta.json, then:
-renderdelta verify
+node packages/renderdelta/bin/renderdelta.mjs demo
 ```
 
-Prefer no global install? Run `node /path/to/RenderDelta/packages/renderdelta/bin/renderdelta.mjs` instead. Read the [CLI guide](packages/renderdelta/README.md) and [pinned Remotion fixture](examples/remotion/README.md). Use `--trust-project` only for a trusted Remotion codebase.
+One command performs a cold render, warm render, one-scene edit, independent clean verification and before/after visual review. Its JSON output links to two MP4s, a review SVG and a saved report in an isolated temporary directory. Nothing in your existing project is changed. Use `demo --directory ./rd-demo` to retain the artifacts in a new folder of your choice (existing folders are rejected).
+
+This synthetic smoke test is intentionally tiny; it establishes correctness and first-run usability, not real-world speed. Read the [CLI guide](packages/renderdelta/README.md) and [pinned Remotion fixture](examples/remotion/README.md) for an actual Remotion integration.
 
 ## Run the demo (original Python prototype)
 

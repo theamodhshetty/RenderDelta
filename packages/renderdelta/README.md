@@ -8,7 +8,15 @@ must be checked before claiming support.
 
 ## Try the built-in demo
 
-From the repository root:
+From the repository root, run one isolated smoke test:
+
+```sh
+node packages/renderdelta/bin/renderdelta.mjs demo
+```
+
+This creates an isolated temporary project and cache, renders three scenes, runs a warm build, edits the second scene, verifies every decoded frame against a clean render, and produces a before/after contact sheet. Inspect the JSON paths for `before.mp4`, `after.mp4`, `review.svg` and `report.json`. Use `demo --directory ./rd-demo` for a new named directory; existing directories are refused. Temporary artifacts are kept for review and can be removed after inspection. No global installation, API keys or existing project files are required.
+
+For a hands-on walkthrough of the same workflow:
 
 ```sh
 node packages/renderdelta/bin/renderdelta.mjs --help

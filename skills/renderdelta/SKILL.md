@@ -6,7 +6,7 @@ description: Use RenderDelta's local incremental-video alpha for trusted indepen
 # RenderDelta skill (development)
 
 1. Inspect `README.md`, `packages/renderdelta/README.md`, and `AGENTS.md` from a known checkout. Run Node 22+, FFmpeg with libx264, ffprobe; the CLI is source-installable but not published to npm.
-2. In a NEW folder, run `node /path/to/RenderDelta/packages/renderdelta/bin/renderdelta.mjs init --demo`, then `render` twice. Edit one scene and `verify`. Report actual hits, candidate/clean timing and decoded frame comparison.
+2. Run `node /path/to/RenderDelta/packages/renderdelta/bin/renderdelta.mjs demo` for an isolated, automated cold/warm/edit/verify/review workflow. Inspect the returned report and SVG. Report actual hits, candidate/clean timing and decoded frame comparison; do not extrapolate this synthetic fixture to production.
 3. For an explicitly trusted Remotion project, use its already-installed pinned packages and local browser. Declare independent composition IDs in order with `init --remotion --entry src/index.tsx --scenes A,B,C --trust-project --browser /path/to/Chrome`. Review generated manifest and dependency roots before rendering. Never treat arbitrary imports, remote assets or cross-scene transitions as safe.
 4. Use conservative global dependency scope by default. Scene-specific declarations are an explicit contract, not inferred. Verify changes independently. Unknown or unstable conditions must rebuild or fail closed.
 5. `watch` tracks declared inputs; `review --before old.mp4 --after new.mp4 --sheet review.svg` gives a per-scene difference report for equal layouts; `mix` overlays trusted local audio according to a track plan without rerendering the video. Read CLI guide for limitations.
