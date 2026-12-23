@@ -28,7 +28,8 @@ const help=`RenderDelta 0.2.0-alpha.0 · experimental local scene builder
 For Remotion: add --trust-project and provide --browser PATH (or RENDERDELTA_BROWSER).
 Cache is outside the project by default. No shell commands in manifests.
 The prototype requires trusted independent scenes, silent video, integer fps, and explicit
-dependencies. --verify separately renders the same edit cleanly and checks every decoded frame.
+dependencies. Opt in with "timeline": true per Remotion scene to receive a keyed layout prop.
+Overlapping cross-scene transitions are unsupported. --verify checks every decoded frame.
 `;
 const opts={directory:{type:'string'},video:{type:'string'},'audio-plan':{type:'string'},remotion:{type:'boolean'},entry:{type:'string',default:'src/index.tsx'},scenes:{type:'string'},modules:{type:'string'},interval:{type:'string',default:'1500'},'max-builds':{type:'string'},before:{type:'string'},after:{type:'string'},sheet:{type:'string'},manifest:{type:'string',default:'renderdelta.json'},from:{type:'string'},demo:{type:'boolean'},cache:{type:'string'},output:{type:'string'},browser:{type:'string',default:process.env.RENDERDELTA_BROWSER},'trust-project':{type:'boolean'},force:{type:'boolean'},verify:{type:'boolean'},help:{type:'boolean'},version:{type:'boolean'}};
 try{

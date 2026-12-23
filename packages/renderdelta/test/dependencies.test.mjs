@@ -77,3 +77,26 @@ test('canonical project containment works through a symlinked root path',()=>wit
     assert.ok(plan(doc,alias,tool).every(s=>s.dependencyScope==='auto'));
   }finally{fs.rmSync(top,{recursive:true,force:true});}
 }));
+
+test('explicit timeline inputs invalidate on timing and ordering changes, not ordinary edits',()=>withProject(({doc,tool,root,initial})=>{
+  doc.scenes[1].timeline=true;
+  const old=initial();
+  assert.deepEqual(old.B.props.renderDeltaTimeline,{
+    index:1,startFrame:24,sceneFrames:24,totalFrames:72,sceneCount:3,
+    scenes:[{id:'A',startFrame:0,frames:24},{id:'B',startFrame:24,frames:24},{id:'C',startFrame:48,frames:24}]
+  });
+  assert.equal(doc.scenes[1].props.renderDeltaTimeline,undefined);
+  doc.scenes[0].frames=30;
+  const shifted=initial();assert.notEqual(shifted.B.key,old.B.key);assert.equal(shifted.B.props.renderDeltaTimeline.startFrame,30);
+  assert.equal(shifted.B.props.renderDeltaTimeline.totalFrames,78);assert.equal(shifted.C.key,old.C.key);
+  doc.scenes=[doc.scenes[1],doc.scenes[0],doc.scenes[2]];
+  const reordered=initial();assert.notEqual(reordered.B.key,shifted.B.key);assert.equal(reordered.B.props.renderDeltaTimeline.startFrame,0);
+  assert.equal(reordered.A.key,shifted.A.key);assert.equal(reordered.C.key,shifted.C.key);
+  doc.scenes[1].props={caption:'ordinary edit'};
+  const edited=initial();assert.equal(edited.B.key,reordered.B.key);assert.notEqual(edited.A.key,reordered.A.key);
+  doc.scenes[0].props.renderDeltaTimeline={startFrame:999};
+  assert.throws(()=>plan(doc,root,tool),/reserved input prop/);
+  delete doc.scenes[0].props.renderDeltaTimeline;
+  doc.transitions=[{from:'B',to:'A',frames:6}];
+  assert.throws(()=>plan(doc,root,tool),/unknown or missing manifest field/);
+}));

@@ -148,6 +148,31 @@ Only one silent SDR H.264 video stream (normalized to limited-range BT.709), fix
 supported. The audio command is a separate alpha workflow: no dialogue ducking, loudness target, transition-aware crossfades or editing UI yet. Automatic dependency analysis and seamless transitions remain subsequent milestones. We do not claim this alpha
 outperforms a native renderer for every edit or machine.
 
+## Explicit timeline-aware scenes (experimental)
+
+A standalone composition's `useCurrentFrame()` is local to that composition.
+If it needs a project-wide clock, progress denominator or chapter order, set
+`"timeline": true` on that Remotion scene. Its props then include the reserved
+`renderDeltaTimeline` object:
+
+- `index` (zero-based), `startFrame` (zero-based), `sceneFrames`
+- `totalFrames`, `sceneCount`, `scenes` (ordered IDs, starts, lengths)
+
+For example, use `renderDeltaTimeline.startFrame + useCurrentFrame()` for an
+absolute frame counter. The complete ordered layout enters that scene's cache
+key, so insertion, reordering, or duration changes rebuild contextual scenes.
+Other independent scenes retain their usual keys. Ordinary content edits that
+do not affect timing do not invalidate the timeline input. Do not set
+`renderDeltaTimeline` yourself in manifest props.
+
+This is **not** decomposition of an arbitrary Remotion root timeline or
+support for overlapping `TransitionSeries` scenes. Keep those effects in a
+single independent composition or use the original renderer. Metadata tied
+to sibling durations may consume these explicit inputs, but automatic
+discovery of arbitrary sibling state is not provided. When a dependency is
+unknown, disable caching instead of assuming isolation. The integration test
+checks a real repositioned composition against a clean render.
+
 ## Separate audio example
 
 Save a file called `tracks.json` next to trusted local recordings:
