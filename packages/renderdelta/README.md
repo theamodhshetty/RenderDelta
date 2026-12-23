@@ -49,8 +49,7 @@ Remotion executes project code with your user permissions, so explicitly pass
 `--trust-project` only for a project you trust.
 
 - `init --from scenes.json` validates an explicit scene manifest. For Remotion,
-  `init --remotion --entry src/index.tsx --scenes Intro,Diagram,Outro --trust-project
-  --browser /path/to/Chrome` asks Remotion for the selected compositions’ default
+  `init --remotion --entry src/index.tsx --scenes Intro,Diagram,Outro --trust-project` asks Remotion for the selected compositions’ default
   dimensions, fps and frame counts. It creates a conservative global-scope
   manifest without overwriting an existing one. Composition order and independence
   are user declarations, not inferred. No arbitrary timeline decomposition yet.
@@ -58,8 +57,13 @@ Remotion executes project code with your user permissions, so explicitly pass
 - `render` creates a silent MP4 with a content-addressed cache in your OS
   cache directory (or `--cache` outside the project).
 - `verify` or `render --verify` independently renders the same manifest into
-  a fresh temporary cache and compares decoded frame records.
-- `watch --trust-project --browser /path/to/Chrome` serially rebuilds after a
+  a fresh temporary cache and compares decoded frame records. New candidate chunks
+  and the last-build state are staged until exact equality passes; on mismatch the
+  previous export and cache remain unchanged. It reports up to 20 zero-based
+  differing frame indexes and saves the first available pair of mismatch PNGs
+  with a maximum absolute RGB difference (when frame size is at most 4K). RGB
+  diagnostics do not weaken the strict comparison.
+- `watch --trust-project` serially rebuilds after a
   stable declared input change, emitting one JSON report per successful build.
   It polls content hashes, so increase `--interval` on large projects; restart
   after toolchain/environment changes. Ctrl-C stops after the current build.
@@ -71,6 +75,20 @@ Remotion executes project code with your user permissions, so explicitly pass
   independent gain and frame-offset audio tracks, mixes at 48 kHz, limits sample
   peaks, stream-copies the video, and confirms decoded video frames match. See
   the audio plan below.
+
+For Remotion 4.0.550, the default browser is the project-installed, pinned
+Chrome Headless Shell. If absent, from the project directory run:
+
+```sh
+node --input-type=module -e "import {ensureBrowser} from '@remotion/renderer'; await ensureBrowser({chromeMode:'headless-shell'})"
+```
+
+This explicit installation may download the shell; RenderDelta itself never
+downloads a browser. `--browser` is optional and only accepts a path resolving
+to that same pinned executable. Desktop Chrome and unverified renderer versions
+are rejected. Browser mode, reported version, pinned version and executable bytes
+enter cache identity. Headless Shell improves reproducibility but does not prove
+arbitrary projects deterministic; retain the exact verification gate.
 
 For Remotion, the manifest explicitly names the independent composition IDs,
 integer frame counts, props, dependency roots and shared files. Default
@@ -90,7 +108,7 @@ The adapter uses the Remotion programmatic API with fixed render settings; custo
 Known BT.601 and BT.709 matrices are converted to BT.709; FFmpeg normalizes
 range. Legacy untagged YUV is treated as BT.601 matrix with BT.709 primaries
 and transfer (an assumption, not detection of the original color space).
-Explicit non-BT.709 primaries or transfer, unsupported matrices and HDR input
+Explicit sRGB transfer (IEC 61966-2-1) in supported 8-bit planar YUV is actually converted to BT.709 using FFmpeg colorspace (not merely retagged). Untagged range uses the conventional full-range YUVJ / limited-range YUV assumption. Other non-BT.709 primaries or transfer, unsupported matrices and HDR input
 are rejected rather than relabelled. Convert other source color spaces in a
 color-managed workflow before use. Renderer input is still restricted to the
 silent, same-size, same-frame-rate contract.
