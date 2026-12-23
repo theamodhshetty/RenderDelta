@@ -172,3 +172,32 @@ test('separate audio mix keeps silent-video frames bit-identical and aligns the 
     assert.equal(shaFile(mixed),old);
   }finally{fs.rmSync(top,{recursive:true,force:true});}
 });
+
+test('failed exact verification preserves the prior output, all durable entries and last.json',()=>{
+  const top=make(),root=path.join(top,'project'),cache=path.join(top,'cache');fs.mkdirSync(root);
+  const output=path.join(root,'video.mp4'),manifest=path.join(root,'renderdelta.json'),flags=['--cache',cache,'--output',output];
+  try{
+    run(root,['init','--demo']);
+    const cold=run(root,['render',...flags]);
+    // Inject a structurally valid but visually wrong cached scene. Recompute
+    // its checksum so exact clean comparison, rather than the checksum, catches it.
+    const a=cold.scenes[0].key,b=cold.scenes[1].key;
+    fs.copyFileSync(path.join(cache,b+'.mp4'),path.join(cache,a+'.mp4'));
+    write(path.join(cache,a+'.json'),{key:a,sha:shaFile(path.join(cache,a+'.mp4'))});
+    const snapshot=()=>Object.fromEntries(fs.readdirSync(cache).sort().map(f=>[f,shaFile(path.join(cache,f))]));
+    const prior=snapshot(),priorOutput=shaFile(output);
+    const doc=JSON.parse(fs.readFileSync(manifest));doc.scenes[1].color='ff3300';write(manifest,doc);
+    const next=run(root,['plan',...flags]);assert.equal(next.scenes[0].hit,true);assert.equal(next.scenes[1].hit,false);
+    const err=run(root,['verify',...flags],false);
+    assert.match(err,/verification failed:/);assert.match(err,/first differing frame indexes .*0, 1/);
+    assert.equal(shaFile(output),priorOutput);assert.deepEqual(snapshot(),prior);
+    const diagnostic=path.join(root,fs.readdirSync(root).find(f=>f.startsWith('renderdelta-mismatch-')));
+    const report=JSON.parse(fs.readFileSync(path.join(diagnostic,'report.json')));
+    assert.equal(report.previewFrame,0);assert.ok(report.maxRgbDifference>0);
+    for(const f of ['candidate.png','clean.png'])assert.ok(fs.statSync(path.join(diagnostic,f)).size>0);
+    // A verified forced repair promotes the new stage and produces all valid hits.
+    const fixed=run(root,['verify','--force',...flags]);assert.equal(fixed.verification.identical,true);
+    assert.equal(fixed.verification.matched,72);
+    assert.equal(run(root,['render',...flags]).hits,3);
+  }finally{fs.rmSync(top,{recursive:true,force:true});}
+});

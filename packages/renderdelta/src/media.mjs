@@ -55,6 +55,7 @@ export function frames(ffmpeg,file){
 }
 export function compare(ffmpeg,a,b){
   const x=frames(ffmpeg,a),y=frames(ffmpeg,b);
-  const count=x.filter((h,i)=>h===y[i]).length;
-  return {frames:x.length,cleanFrames:y.length,matched:count,identical:x.length===y.length&&count===x.length};
+  const count=x.filter((h,i)=>h===y[i]).length,firstDifferences=[];
+  for(let i=0;i<Math.max(x.length,y.length)&&firstDifferences.length<20;i++)if(x[i]!==y[i])firstDifferences.push(i);
+  return {frames:x.length,cleanFrames:y.length,matched:count,identical:x.length===y.length&&count===x.length,firstDifferences};
 }

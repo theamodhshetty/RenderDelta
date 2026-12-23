@@ -3,18 +3,16 @@
 Three independent, silent 2-second Remotion compositions. This is intentionally
 small and deterministic, not a production benchmark.
 
-Prerequisites: Node 22+, FFmpeg/libx264, ffprobe, and a locally installed Chrome
-or Chromium. Install the pinned example dependencies:
+Prerequisites: Node 22+, FFmpeg/libx264, ffprobe, and Remotion's pinned Chrome Headless Shell. Install the example dependencies and explicitly provision the shell:
 
 ```sh
 npm ci --omit=dev
-export RENDERDELTA_BROWSER="/absolute/path/to/Chrome"
+node --input-type=module -e "import {ensureBrowser} from '@remotion/renderer'; await ensureBrowser({chromeMode:'headless-shell'})"
 npm test
 ```
 
-Use an executable path such as `/Applications/Google Chrome.app/Contents/MacOS/Google Chrome`
-or `/usr/bin/google-chrome`, not an app bundle. No automatic browser install
-is performed by RenderDelta.
+RenderDelta resolves the project-installed shell by default and never silently downloads a browser.
+An explicit `--browser` must resolve to the same pinned executable, not desktop Chrome.
 
 Generate a manifest from selected composition metadata without writing frame counts by hand (the selected order and independence are your responsibility):
 
@@ -36,3 +34,5 @@ after an explicit prop edit, 2 reused scenes, and exact equality across all 72
 decoded frames against a fresh render. It also checks unchanged scenes and
 that the edited scene actually differs. Actual passing runner results are
 required before reporting an integration result.
+
+A separate test renders 41 text-heavy PNG frames three times using this shell, compares every decoded RGB hash, and fails on any difference. This is a determinism fixture, not evidence that all projects are deterministic.

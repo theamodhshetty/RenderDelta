@@ -14,9 +14,25 @@ export function identify(root,browser){
     versions[pkg]=JSON.parse(fs.readFileSync(file,'utf8')).version;
   }
   requireThat(new Set(Object.values(versions)).size===1,'Remotion package versions must match');
-  requireThat(browser,'provide --browser or RENDERDELTA_BROWSER with a local Chrome/Chromium executable');
-  const bin=fs.realpathSync(path.resolve(browser));
-  const identity={versions,browser:command(bin,['--version']).trim(),browserExecutable:shaFile(bin),rendererEntry:shaFile(renderer),bundlerEntry:shaFile(bundler)};
+  // The versioned resolver from Remotion 4.0.550 only checks a local
+  // installation; unlike ensureBrowser(), it cannot download anything.
+  requireThat(versions.remotion==='4.0.550','browser discovery has only been verified with Remotion 4.0.550; use matching pinned packages');
+  const install=`Install Remotion's pinned Chrome Headless Shell explicitly from your project root: node --input-type=module -e "import {ensureBrowser} from '@remotion/renderer'; await ensureBrowser({chromeMode:'headless-shell'})"`;
+  const resolver=require(path.join(path.dirname(renderer),'browser','BrowserFetcher.js'));
+  const oldCwd=process.cwd();let revision;
+  try{process.chdir(root);revision=resolver.getRevisionInfo({chromeMode:'headless-shell',version:null});}
+  finally{process.chdir(oldCwd);}
+  requireThat(revision.local,install);
+  const bin=fs.realpathSync(revision.executablePath);
+  fs.accessSync(bin,fs.constants.X_OK);
+  // An override is allowed only when it identifies the very same pinned shell;
+  // reject desktop Chrome (and wrappers whose target cannot be established).
+  if(browser)requireThat(fs.realpathSync(path.resolve(browser))===bin,"--browser must point to Remotion's installed Chrome Headless Shell, not desktop Chrome");
+  const expected=resolver.getExpectedVersion({version:null,chromeMode:'headless-shell',platform:resolver.getPlatform()});
+  requireThat(fs.readFileSync(path.join(path.dirname(revision.folderPath),'VERSION'),'utf8').trim()===expected,'Chrome Headless Shell installation marker does not match the pinned version; '+install);
+  const browserVersion=command(bin,['--version']).trim();
+  requireThat(browserVersion.split(/\s+/).includes(expected.split('-remotion-')[0]),'Chrome Headless Shell version does not match the pinned version; '+install);
+  const identity={versions,chromeMode:'headless-shell',browser:browserVersion,browserPin:expected,browserExecutable:shaFile(bin),rendererEntry:shaFile(renderer),bundlerEntry:shaFile(bundler)};
   return {identity,bin,bundler,renderer};
 }
 export async function adapter(info,root,entry,video){
@@ -25,10 +41,10 @@ export async function adapter(info,root,entry,video){
   const r=await import(pathToFileURL(info.renderer).href),b=await import(pathToFileURL(info.bundler).href);
   const renderer=r.default??r,bundler=b.default??b;
   const serveUrl=await bundler.bundle({entryPoint:path.join(root,entry),rootDir:root,onProgress:()=>{}});
-  return {async inspect(id){return renderer.selectComposition({serveUrl,id,inputProps:{},browserExecutable:info.bin,logLevel:'error'});},async render(scene,out){
-    const composition=await renderer.selectComposition({serveUrl,id:scene.composition,inputProps:scene.props,browserExecutable:info.bin,logLevel:'error'});
+  return {async inspect(id){return renderer.selectComposition({serveUrl,id,inputProps:{},browserExecutable:info.bin,chromeMode:'headless-shell',logLevel:'error'});},async render(scene,out){
+    const composition=await renderer.selectComposition({serveUrl,id:scene.composition,inputProps:scene.props,browserExecutable:info.bin,chromeMode:'headless-shell',logLevel:'error'});
     requireThat(composition.durationInFrames===scene.frames&&composition.width===video.width&&composition.height===video.height&&composition.fps===video.fps,'composition does not match declared dimensions, fps or duration: '+scene.id);
-    await renderer.renderMedia({serveUrl,composition,inputProps:scene.props,codec:'h264',outputLocation:out,browserExecutable:info.bin,muted:true,concurrency:2,overwrite:true,logLevel:'error'});
+    await renderer.renderMedia({serveUrl,composition,inputProps:scene.props,codec:'h264',outputLocation:out,browserExecutable:info.bin,chromeMode:'headless-shell',muted:true,concurrency:2,overwrite:true,logLevel:'error'});
   },close(){if(path.isAbsolute(serveUrl)&&path.basename(serveUrl).startsWith('remotion-webpack-bundle-'))fs.rmSync(serveUrl,{recursive:true,force:true});}};
 }
 

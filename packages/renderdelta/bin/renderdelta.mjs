@@ -17,7 +17,7 @@ const help=`RenderDelta 0.2.0-alpha.0 · experimental local scene builder
   renderdelta doctor [--manifest renderdelta.json] [--browser PATH] [--trust-project]
   renderdelta init --from scenes.json [--manifest renderdelta.json]
   renderdelta init --demo [--manifest renderdelta.json]
-  renderdelta init --remotion --entry src/index.tsx --scenes Intro,Diagram,Outro --trust-project --browser PATH
+  renderdelta init --remotion --entry src/index.tsx --scenes Intro,Diagram,Outro --trust-project [--browser PATH]
   renderdelta plan [--manifest renderdelta.json] [--cache DIRECTORY] [--output FILE]
   renderdelta render [--manifest renderdelta.json] [--cache DIRECTORY] [--output FILE] [--verify]
   renderdelta verify [same options as render]
@@ -25,7 +25,9 @@ const help=`RenderDelta 0.2.0-alpha.0 · experimental local scene builder
   renderdelta mix --video SILENT.mp4 --audio-plan tracks.json --output FINAL.mp4
   renderdelta review --before VIDEO --after VIDEO [--sheet review.svg] [--manifest renderdelta.json]
 
-For Remotion: add --trust-project and provide --browser PATH (or RENDERDELTA_BROWSER).
+For Remotion: add --trust-project. The installed Remotion Chrome Headless Shell is
+selected automatically; --browser PATH may only identify that same pinned shell.
+Run doctor for explicit installation instructions if missing (no automatic download).
 Cache is outside the project by default. No shell commands in manifests.
 The prototype requires trusted independent scenes, silent video, integer fps, and explicit
 dependencies. --verify separately renders the same edit cleanly and checks every decoded frame.
@@ -52,7 +54,7 @@ try{
     const ffmpeg=findExe('ffmpeg'),ffprobe=findExe('ffprobe');
     const report={node:process.version,ffmpeg:command(ffmpeg,['-version']).split('\n')[0],ffprobe:command(ffprobe,['-version']).split('\n')[0],x264:command(ffmpeg,['-hide_banner','-encoders']).includes('libx264')};
     requireThat(report.x264,'FFmpeg requires libx264');
-    if(fs.existsSync(options.manifest)){const c=context(options);report.project={scenes:c.doc.scenes.length,remotion:c.info?.identity.versions??null};}
+    if(fs.existsSync(options.manifest)){const c=context(options);report.project={scenes:c.doc.scenes.length,remotion:c.info?.identity.versions??null,browser:c.info?{mode:c.info.identity.chromeMode,version:c.info.identity.browser,path:c.info.bin}:null};}
     console.log(JSON.stringify(report,null,2));
   }
   else if(cmd==='mix')console.log(JSON.stringify(mix({manifest:values.manifest,video:values.video,plan:values['audio-plan'],output:values.output}),null,2));

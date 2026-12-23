@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node integration.mjs"
+    "test": "node integration.mjs && node repeat-text.mjs"
   },
   "dependencies": {
     "@remotion/bundler": "4.0.550",

@@ -52,9 +52,13 @@ function assertUnchanged(c,scenes){
   const again=plan(c.doc,c.root,c.tool,{},false);
   requireThat(again.length===scenes.length&&again.every((s,i)=>s.key===scenes[i].key),'dependencies changed during build; retry');
 }
-async function buildLocked(c,cache,out,force=false){
+function acquireLock(cache){
   const lock=path.join(cache,'.lock');
   try{fs.mkdirSync(lock);}catch(e){if(e.code==='EEXIST')throw Error('cache is locked; finish the other build or inspect a crashed process before removing '+lock);throw e;}
+  return lock;
+}
+async function buildLocked(c,cache,out,force=false){
+  const lock=acquireLock(cache);
   const start=performance.now(),v=c.doc.video;
   let renderAdapter=null,common=null;
   const stats=[],files=[],volatileFiles=[];
@@ -88,6 +92,25 @@ async function buildLocked(c,cache,out,force=false){
     return {frames:scenes.reduce((n,s)=>n+s.frames,0),scenes:stats,rendered:stats.filter(s=>s.status==='rendered').length,hits:stats.filter(s=>s.status==='hit').length,assemblySeconds:seconds(t),totalSeconds:seconds(start)};
   }finally{try{renderAdapter?.close();}finally{try{for(const file of volatileFiles)fs.rmSync(file,{force:true});}finally{fs.rmSync(lock,{recursive:true,force:true});}}}
 }
+function failurePreview(c,output,candidate,clean,verification){
+  const frame=verification.firstDifferences.find(i=>i<verification.frames&&i<verification.cleanFrames);
+  if(frame===undefined||c.doc.video.width*c.doc.video.height>3840*2160)return '';
+  let folder;
+  try{
+    folder=fs.mkdtempSync(path.join(path.dirname(output),'renderdelta-mismatch-'));
+    const decode=(file,name)=>{
+      const args=['-v','error','-i',file,'-map','0:v:0','-vf','select=eq(n\\,'+frame+'),format=rgb24','-frames:v','1'];
+      const rgb=command(c.ffmpeg,[...args,'-f','rawvideo','-'],{encoding:null});
+      command(c.ffmpeg,[...args,'-y',path.join(folder,name+'.png')]);
+      return rgb;
+    };
+    const a=decode(candidate,'candidate'),b=decode(clean,'clean');
+    requireThat(a.length===b.length&&a.length===c.doc.video.width*c.doc.video.height*3,'diagnostic RGB size mismatch');
+    let maxRgbDifference=0;for(let i=0;i<a.length;i++)maxRgbDifference=Math.max(maxRgbDifference,Math.abs(a[i]-b[i]));
+    fs.writeFileSync(path.join(folder,'report.json'),JSON.stringify({...verification,previewFrame:frame,maxRgbDifference},null,2));
+    return '; first mismatch max RGB difference '+maxRgbDifference+'/255, previews: '+folder;
+  }catch(e){if(folder)fs.rmSync(folder,{recursive:true,force:true});return '; preview unavailable: '+e.message.slice(0,160);}
+}
 export function dryPlan(options){
   const c=context(options),requested=path.resolve(options.cache??defaultCache(c.root));
   requireThat(!within(c.root,requested),'cache must be outside project');
@@ -103,9 +126,20 @@ export async function build(options){
   checkTarget(c,cache,output);
   const work=fs.mkdtempSync(path.join(path.dirname(output),'.renderdelta-'));
   const candidate=path.join(work,'candidate.mp4');
-  let verification;
+  let verification,stage,outerLock;
   try{
-    const result=await buildLocked(c,cache,candidate,options.force);
+    // Keep the real cache locked until a verified candidate has passed. Stage
+    // new entries separately; read hits via hard links on the same filesystem.
+    // Neither a failed render nor a mismatching clean render may change them.
+    if(options.verify){
+      outerLock=acquireLock(cache);
+      stage=fs.mkdtempSync(path.join(cache,'.verify-'));
+      if(fs.existsSync(statePath(cache)))fs.copyFileSync(statePath(cache),statePath(stage));
+      for(const s of planned(c,cache,options.force))if(s.hit){
+        for(const ext of ['.mp4','.json'])fs.linkSync(path.join(cache,s.key+ext),path.join(stage,s.key+ext));
+      }
+    }
+    const result=await buildLocked(c,stage??cache,candidate,options.force);
     const candidateSeconds=seconds(wall);
     if(options.verify){
       const verifyStart=performance.now();
@@ -113,11 +147,21 @@ export async function build(options){
       try{
         const clean=path.join(work,'clean.mp4'),baseline=await buildLocked(c,fresh,clean,true);
         verification={...compare(c.ffmpeg,candidate,clean),cleanRenderSeconds:baseline.totalSeconds,verificationSeconds:seconds(verifyStart)};
-        requireThat(verification.identical,'verification failed: '+verification.matched+'/'+verification.frames+' decoded frames match; existing output preserved');
+        const preview=verification.identical?'':failurePreview(c,output,candidate,clean,verification);
+        requireThat(verification.identical,'verification failed: '+verification.matched+'/'+verification.frames+' decoded frames match; first differing frame indexes (zero-based): '+verification.firstDifferences.join(', ')+'; existing output and cache preserved'+preview);
       }finally{fs.rmSync(fresh,{recursive:true,force:true});}
     }
     assertUnchanged(c,result.scenes);
+    if(stage){
+      // The candidate and its independent clean render matched exactly. Only
+      // promote newly rendered durable entries, then the state pointer. Existing
+      // hits are not rewritten. The real cache lock stays held throughout.
+      for(const s of result.scenes)if(s.status==='rendered'&&fs.existsSync(path.join(stage,s.key+'.json'))){
+        for(const ext of ['.mp4','.json'])fs.renameSync(path.join(stage,s.key+ext),path.join(cache,s.key+ext));
+      }
+      fs.renameSync(statePath(stage),statePath(cache));
+    }
     fs.renameSync(candidate,output);
     return {output,cache,...result,candidateSeconds,wallSeconds:seconds(wall),...(verification?{verification}:{})};
-  }finally{fs.rmSync(work,{recursive:true,force:true});}
+  }finally{try{if(stage)fs.rmSync(stage,{recursive:true,force:true});}finally{try{if(outerLock)fs.rmSync(outerLock,{recursive:true,force:true});}finally{fs.rmSync(work,{recursive:true,force:true});}}}
 }
