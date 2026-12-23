@@ -53,15 +53,17 @@ export function validate(doc,root) {
   requireThat(Array.isArray(doc.scenes)&&doc.scenes.length>0&&doc.scenes.length<=1000,'scenes must contain 1–1000 entries');
   const ids=new Set();
   for(const s of doc.scenes){
-    keys(s,['id','frames','kind','color','composition','props','deps','cache','module'],['id','frames','kind']);
+    keys(s,['id','frames','kind','color','composition','props','deps','cache','module','timeline'],['id','frames','kind']);
     requireThat(str(s.id)&&/^[a-zA-Z0-9_-]+$/.test(s.id)&&!ids.has(s.id)&&int(s.frames,1,216000),'invalid or duplicate scene: '+s.id);ids.add(s.id);
     requireThat(!own(s,'cache')||s.cache==='never','cache must be omitted or "never"');
     if(s.kind==='color'){keys(s,['id','frames','kind','color','cache'],['id','frames','kind','color']);requireThat(/^[a-fA-F0-9]{6}$/.test(s.color),'invalid color');}
     else if(s.kind==='remotion'){
-      keys(s,['id','frames','kind','composition','props','deps','cache','module'],['id','frames','kind','composition','props','deps']);
+      keys(s,['id','frames','kind','composition','props','deps','cache','module','timeline'],['id','frames','kind','composition','props','deps']);
       requireThat(str(s.composition)&&/^[a-zA-Z0-9_-]+$/.test(s.composition)&&obj(s.props)&&strings(s.deps),'invalid Remotion scene: '+s.id);
       for(const p of s.deps)local(root,p);
       if(own(s,'module'))local(root,s.module);
+      requireThat(!own(s,'timeline')||s.timeline===true,'timeline must be omitted or true');
+      requireThat(!own(s.props,'renderDeltaTimeline'),'renderDeltaTimeline is a reserved input prop');
       requireThat(doc.remotion,'Remotion settings required');
     }else throw Error('unsupported scene kind: '+s.kind);
   }
@@ -94,11 +96,15 @@ export function plan(doc,root,tool,prior={},force=false) {
     globals=fileHashes(root,[...all.filter(p=>!scoped.has(p)),r.entry,...r.globalDeps,...known]);
   }
   const globalKey=dig({schema:1,video:doc.video,remotion:doc.remotion??null,tool,globals,dependencyScope:analysis.scope,parserVersion:analysis.parserVersion??null});
-  return doc.scenes.map(s=>{
-    const sceneKey=dig({scene:s,deps:fileHashes(root,[...(s.deps??[]),...(analysis.deps[s.id]??[])])});
+  let startFrame=0;
+  const layout=doc.scenes.map(s=>{const entry={id:s.id,startFrame,frames:s.frames};startFrame+=s.frames;return entry;});
+  const totalFrames=startFrame;
+  return doc.scenes.map((s,index)=>{
+    const timeline=s.timeline?{index,startFrame:layout[index].startFrame,sceneFrames:s.frames,totalFrames,sceneCount:layout.length,scenes:layout}:null;
+    const sceneKey=dig({scene:s,...(timeline?{timeline}:{}),deps:fileHashes(root,[...(s.deps??[]),...(analysis.deps[s.id]??[])])});
     const key=dig({globalKey,sceneKey});
     const old=Object.hasOwn(prior,s.id)?prior[s.id]:undefined;
     const fallback=s.kind==='remotion'&&doc.remotion?.scope!=='global'&&analysis.scope==='global';
-    return {...s,...(fallback?{cache:'never'}:{}),key,sceneKey,globalKey,dependencyScope:analysis.scope,scopeReason:analysis.reason,reason:s.cache==='never'||fallback?'volatile-inputs':force?'forced':!old?'new-scene':old.globalKey!==globalKey?'global-dependencies-changed':old.sceneKey!==sceneKey?'scene-changed':'unchanged'};
+    return {...s,...(timeline?{props:{...s.props,renderDeltaTimeline:timeline}}:{}),...(fallback?{cache:'never'}:{}),key,sceneKey,globalKey,dependencyScope:analysis.scope,scopeReason:analysis.reason,reason:s.cache==='never'||fallback?'volatile-inputs':force?'forced':!old?'new-scene':old.globalKey!==globalKey?'global-dependencies-changed':old.sceneKey!==sceneKey?'scene-changed':'unchanged'};
   });
 }
