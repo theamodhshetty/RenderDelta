@@ -131,6 +131,43 @@ test('BT.601 matrix with BT.709 primaries and transfer converts sample values to
     signature(p,out,v,24,true);
   }finally{fs.rmSync(root,{recursive:true,force:true});}
 });
+test('explicit sRGB transfer converts actual gray sample values for limited and full range',()=>{
+  const root=make();
+  try{
+    const f=findExe('ffmpeg'),p=findExe('ffprobe'),v={width:320,height:240,fps:12};
+    const readY=file=>{
+      const r=spawnSync(f,['-v','error','-i',file,'-frames:v','1','-pix_fmt','yuv420p','-f','rawvideo','-']);
+      assert.equal(r.status,0,r.stderr.toString());return r.stdout[0];
+    };
+    for(const [range,level,matrix] of [['tv',126,'bt709'],['pc',128,'smpte170m']]){
+      const raw=path.join(root,'srgb-'+range+'.mp4'),out=path.join(root,'converted-'+range+'.mp4');
+      command(f,['-v','error','-f','lavfi','-i','nullsrc=s=320x240:r=12,format=yuv420p,geq=lum='+level+':cb=128:cr=128','-frames:v','24',
+        '-vf','setparams=range='+range+':color_primaries=bt709:color_trc=iec61966-2-1:colorspace='+matrix,'-c:v','libx264','-crf','0',raw]);
+      const source=streams(p,raw)[0];assert.equal(source.color_transfer,'iec61966-2-1');assert.equal(source.color_range,range);
+      const encoded=range==='tv'?(level-16)/219:level/255;
+      const linear=encoded<=0.04045?encoded/12.92:((encoded+0.055)/1.055)**2.4;
+      const rec709=linear<0.018?4.5*linear:1.099*linear**0.45-0.099;
+      const expected=16+219*rec709;
+      normalize(f,p,raw,out,v,{frames:24});
+      const actual=readY(out);assert.ok(Math.abs(actual-expected)<=4,`expected ${expected}, received ${actual}`);
+      assert.ok(Math.abs(actual-(16+219*encoded))>=7,'transfer must change sample values, not simply retag');
+      signature(p,out,v,24,true);
+    }
+  }finally{fs.rmSync(root,{recursive:true,force:true});}
+});
+test('unsupported transfer curves remain rejected even with BT.709 primaries',()=>{
+  const root=make();
+  try{
+    const f=findExe('ffmpeg'),p=findExe('ffprobe'),v={width:320,height:240,fps:12};
+    for(const transfer of ['smpte170m','smpte2084','arib-std-b67']){
+      const raw=path.join(root,transfer+'.mp4'),out=path.join(root,'normalized.mp4');
+      command(f,['-v','error','-f','lavfi','-i','color=c=red:s=320x240:r=12','-frames:v','24','-vf','setparams=range=tv:color_primaries=bt709:color_trc='+transfer+':colorspace=bt709','-c:v','libx264',raw]);
+      assert.equal(streams(p,raw)[0].color_transfer,transfer);
+      assert.throws(()=>normalize(f,p,raw,out,v,{frames:24}),/non-BT\.709 transfer|HDR source/);
+      assert.equal(fs.existsSync(out),false);
+    }
+  }finally{fs.rmSync(root,{recursive:true,force:true});}
+});
 test('watch builds only after a declared input edit and emits two machine-readable reports', {timeout:30000}, async()=>{
   const top=make(),root=path.join(top,'project');fs.mkdirSync(root);
   const out=path.join(root,'video.mp4'),manifest=path.join(root,'renderdelta.json');

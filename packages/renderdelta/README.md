@@ -108,7 +108,7 @@ The adapter uses the Remotion programmatic API with fixed render settings; custo
 Known BT.601 and BT.709 matrices are converted to BT.709; FFmpeg normalizes
 range. Legacy untagged YUV is treated as BT.601 matrix with BT.709 primaries
 and transfer (an assumption, not detection of the original color space).
-Explicit non-BT.709 primaries or transfer, unsupported matrices and HDR input
+Explicit sRGB transfer (IEC 61966-2-1) in supported 8-bit planar YUV is actually converted to BT.709 using FFmpeg colorspace (not merely retagged). Untagged range uses the conventional full-range YUVJ / limited-range YUV assumption. Other non-BT.709 primaries or transfer, unsupported matrices and HDR input
 are rejected rather than relabelled. Convert other source color spaces in a
 color-managed workflow before use. Renderer input is still restricted to the
 silent, same-size, same-frame-rate contract.
