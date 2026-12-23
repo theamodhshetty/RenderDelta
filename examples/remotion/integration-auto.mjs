@@ -6,6 +6,7 @@ import {fileURLToPath} from 'node:url';
 import {spawnSync} from 'node:child_process';
 import {shaFile} from '../../packages/renderdelta/src/plan.mjs';
 import {frames,findExe} from '../../packages/renderdelta/src/media.mjs';
+import {sceneWindow} from '../../packages/renderdelta/test/frame-window.mjs';
 const root=path.dirname(fileURLToPath(import.meta.url)),cli=fileURLToPath(new URL('../../packages/renderdelta/bin/renderdelta.mjs',import.meta.url));
 const work=fs.mkdtempSync(path.join(os.tmpdir(),'rd-remotion-auto-'));
 const manifest=path.join(root,'.integration-auto-'+process.pid+'.json');
@@ -67,9 +68,10 @@ try{
   assert.equal(reordered.scenes[0].id,'B');assert.equal(reordered.scenes[0].status,'rendered');
   assert.equal(reordered.verification.matched,72);
   const f=findExe('ffmpeg'),before=frames(f,positioned.output),after=frames(f,reordered.output);
-  assert.notDeepEqual(after.slice(0,24),before.slice(24,48));
-  assert.deepEqual(after.slice(24,48),before.slice(0,24));
-  assert.deepEqual(after.slice(48),before.slice(48));
+  assert.equal(before.length,72);assert.equal(after.length,72);
+  assert.notDeepEqual(sceneWindow(after,0,24),sceneWindow(before,24,24));
+  assert.deepEqual(sceneWindow(after,24,24),sceneWindow(before,0,24));
+  assert.deepEqual(sceneWindow(after,48,24),sceneWindow(before,48,24));
   console.log(JSON.stringify({test:'actual Remotion automatic dependencies',editedScene:b.rendered,transitiveEdit:deep.rendered,sharedEdit:shared.rendered,unsafeRerender:global.rendered,matched:b.verification.matched,timelineReorderHits:reordered.hits,timelineReorderMatched:reordered.verification.matched},null,2));
 }finally{
   for(const [f,content] of original)fs.writeFileSync(path.join(root,f),content);
