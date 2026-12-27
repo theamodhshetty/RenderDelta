@@ -64,6 +64,33 @@ class TestLocalRender(unittest.TestCase):
             m.write_text(json.dumps(invalid))
             self.assertIn("external renderers disabled",call(m,cache,d/"edited.mp4",check=False).stderr)
 
+    def test_concat_with_literal_hash_in_cache_path(self):
+        # FFmpeg treats the hash in an absolute concat list path as a URL
+        # fragment. Exercise the actual CLI in a disposable local project.
+        with tempfile.TemporaryDirectory(prefix="Café # 東京 ") as d:
+            d=Path(d)
+            m,cache=d/"m.json",d/"cache # clips"
+            doc={"video":{"width":64,"height":64,"fps":12},"scenes":[
+                {"id":"a","frames":12,"kind":"color","color":"FF8833"},
+                {"id":"b","frames":12,"kind":"color","color":"337755"}]}
+            m.write_text(json.dumps(doc))
+            a=call(m,cache,d/"cold.mp4")
+            b=call(m,cache,d/"warm.mp4")
+            self.assertEqual((a["rendered"],a["hits"]),(2,0))
+            self.assertEqual((b["rendered"],b["hits"]),(0,2))
+            original=frame_hash(d/"cold.mp4")
+            self.assertEqual(len(original),24)
+            self.assertEqual(original,frame_hash(d/"warm.mp4"))
+            doc["scenes"][1]["color"]="224488"
+            m.write_text(json.dumps(doc))
+            c=call(m,cache,d/"edited.mp4")
+            self.assertEqual((c["rendered"],c["hits"]),(1,1))
+            call(m,d/"fresh # cache",d/"fresh.mp4")
+            edited=frame_hash(d/"edited.mp4")
+            self.assertEqual(edited,frame_hash(d/"fresh.mp4"))
+            self.assertEqual(edited[:12],original[:12])
+            self.assertNotEqual(edited[12:],original[12:])
+
     def test_asset_invalidation(self):
         with tempfile.TemporaryDirectory() as d:
             d=Path(d)

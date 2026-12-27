@@ -15,8 +15,8 @@ from fractions import Fraction
 VERSION = 1
 HEX = re.compile(r"^[0-9a-fA-F]{6}$")
 
-def run(argv):
-    return subprocess.check_output([str(x) for x in argv], stderr=subprocess.PIPE)
+def run(argv, *, cwd=None):
+    return subprocess.check_output([str(x) for x in argv], stderr=subprocess.PIPE, cwd=cwd)
 
 def sha(path):
     h = hashlib.sha256()
@@ -213,9 +213,12 @@ def render(manifest, cache, output, allow_external=False, force=False):
     try:
         listpath.write_text("ffconcat version 1.0\n"+"".join(f"file {c.name}\n" for c in chunks))
         t=time.perf_counter()
+        # FFmpeg resolves relative concat entries as URLs. A literal # in the
+        # absolute list path can be interpreted as a fragment and discard the
+        # cache directory. Start inside the cache and pass only the safe name.
         run([ffmpeg,"-hide_banner","-loglevel","error","-nostdin","-y","-f","concat","-safe","1",
-             "-i",listpath,"-map","0:v:0","-c","copy","-map_metadata","-1",
-             "-video_track_timescale",str(v["fps"]*1000),"-movflags","+faststart",tmpout])
+             "-i",listpath.name,"-map","0:v:0","-c","copy","-map_metadata","-1",
+             "-video_track_timescale",str(v["fps"]*1000),"-movflags","+faststart",tmpout.absolute()],cwd=cache)
         signature(tmpout,v,sum(s["frames"] for s in doc["scenes"]),probe,decode=True)
         os.replace(tmpout,output)
     finally:
